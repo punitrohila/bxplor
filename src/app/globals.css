@@ -47,19 +47,24 @@ body {
   background-size: 64px 64px;
 }
 
-/* Quiet hover micro-interactions */
+/* Quiet hover micro-interactions — keep transform off CSS transition so GSAP 60fps transforms never fight CSS */
 .bx-card {
   transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 240ms ease,
     background-color 240ms ease,
     box-shadow 240ms ease;
 }
 
 .bx-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(18, 168, 246, 0.38);
-  box-shadow: 0 18px 40px -24px rgba(18, 168, 246, 0.35);
+  border-color: rgba(18, 168, 246, 0.44);
+  box-shadow: 0 22px 48px -24px rgba(18, 168, 246, 0.42);
+}
+
+.swipe-top,
+.swipe-left,
+.swipe-bottom,
+.swipe-right {
+  will-change: transform, opacity;
 }
 
 .bx-btn {

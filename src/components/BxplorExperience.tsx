@@ -277,10 +277,10 @@ export function BxplorExperience() {
     if (prefersReduced) return;
 
     const lenis = new Lenis({
-      lerp: 0.085,
+      lerp: 0.09,
       smoothWheel: true,
       wheelMultiplier: 0.95,
-      touchMultiplier: 1.4,
+      touchMultiplier: 1.25,
     });
 
     lenis.on("scroll", ScrollTrigger.update);
@@ -291,7 +291,27 @@ export function BxplorExperience() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
+    // Smooth anchor navigation through Lenis
+    const handleAnchorClick = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest('a[href^="#"]');
+      if (!target) return;
+      const href = target.getAttribute("href");
+      if (!href || href === "#") return;
+      const dest = document.querySelector(href);
+      if (dest) {
+        e.preventDefault();
+        lenis.scrollTo(dest as HTMLElement, { offset: -72, duration: 1.15 });
+      }
+    };
+    document.addEventListener("click", handleAnchorClick);
+
+    // Recalculate ScrollTrigger positions once web fonts finish loading
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => ScrollTrigger.refresh());
+    }
+
     return () => {
+      document.removeEventListener("click", handleAnchorClick);
       gsap.ticker.remove(tick);
       lenis.destroy();
     };
@@ -301,7 +321,7 @@ export function BxplorExperience() {
     () => {
       const mm = gsap.matchMedia();
 
-      // Desktop silky choreography
+      // Desktop: silky real-time scroll-scrubbed directional glides (left, right, top, bottom)
       mm.add(
         "(min-width: 768px) and (prefers-reduced-motion: no-preference)",
         () => {
@@ -311,6 +331,7 @@ export function BxplorExperience() {
             duration: 0.95,
             stagger: 0.09,
             ease: "power4.out",
+            force3D: true,
             clearProps: "transform",
           });
 
@@ -318,89 +339,61 @@ export function BxplorExperience() {
             trigger: "#hero",
             start: "top top",
             end: "bottom top",
-            scrub: 0.8,
+            scrub: 0.9,
             onUpdate: (self) => {
               scrollProgressRef.current = self.progress;
             },
           });
 
-          const sections = gsap.utils.toArray<HTMLElement>(".reveal-section");
-          sections.forEach((section) => {
-            const fromTop = section.querySelectorAll(".swipe-top");
-            const fromLeft = section.querySelectorAll(".swipe-left");
-            const fromBottom = section.querySelectorAll(".swipe-bottom");
-            const fromRight = section.querySelectorAll(".swipe-right");
-
-            const tl = gsap.timeline({
-              scrollTrigger: {
-                trigger: section,
-                start: "top 82%",
-                toggleActions: "play none none reverse",
-              },
+          const animateScrub = (
+            selector: string,
+            fromVars: gsap.TweenVars,
+            endPos: string,
+            scrubVal: number
+          ) => {
+            const els = gsap.utils.toArray<HTMLElement>(selector);
+            els.forEach((el) => {
+              gsap.fromTo(el, fromVars, {
+                x: 0,
+                y: 0,
+                scale: 1,
+                opacity: 1,
+                ease: "none",
+                force3D: true,
+                scrollTrigger: {
+                  trigger: el,
+                  start: "top 95%",
+                  end: endPos,
+                  scrub: scrubVal,
+                  invalidateOnRefresh: true,
+                },
+              });
             });
+          };
 
-            if (fromTop.length > 0) {
-              tl.from(
-                fromTop,
-                {
-                  y: -36,
-                  opacity: 0,
-                  duration: 0.88,
-                  stagger: 0.08,
-                  ease: "power4.out",
-                  clearProps: "transform",
-                },
-                0
-              );
-            }
-            if (fromLeft.length > 0) {
-              tl.from(
-                fromLeft,
-                {
-                  x: -56,
-                  opacity: 0,
-                  duration: 0.92,
-                  stagger: 0.09,
-                  ease: "power4.out",
-                  clearProps: "transform",
-                },
-                0.06
-              );
-            }
-            if (fromBottom.length > 0) {
-              tl.from(
-                fromBottom,
-                {
-                  y: 52,
-                  opacity: 0,
-                  scale: 0.97,
-                  duration: 0.92,
-                  stagger: 0.09,
-                  ease: "power4.out",
-                  clearProps: "transform",
-                },
-                0.1
-              );
-            }
-            if (fromRight.length > 0) {
-              tl.from(
-                fromRight,
-                {
-                  x: 56,
-                  opacity: 0,
-                  duration: 0.92,
-                  stagger: 0.09,
-                  ease: "power4.out",
-                  clearProps: "transform",
-                },
-                0.12
-              );
-            }
-          });
+          animateScrub(".swipe-top", { y: -42, opacity: 0 }, "top 66%", 1.0);
+          animateScrub(
+            ".swipe-left",
+            { x: -110, y: 24, scale: 0.96, opacity: 0 },
+            "top 58%",
+            1.15
+          );
+          animateScrub(
+            ".swipe-right",
+            { x: 110, y: 24, scale: 0.96, opacity: 0 },
+            "top 58%",
+            1.15
+          );
+          animateScrub(
+            ".swipe-bottom",
+            { y: 82, scale: 0.96, opacity: 0 },
+            "top 60%",
+            1.15
+          );
         }
       );
 
-      // Mobile-tuned silky choreography (tighter travel distances for effortless 60fps on phones)
+      // Mobile: buttery scroll-scrubbed glides tuned for touch screens (zero stutter/overflow)
       mm.add(
         "(max-width: 767px) and (prefers-reduced-motion: no-preference)",
         () => {
@@ -410,6 +403,7 @@ export function BxplorExperience() {
             duration: 0.72,
             stagger: 0.07,
             ease: "power3.out",
+            force3D: true,
             clearProps: "transform",
           });
 
@@ -417,7 +411,7 @@ export function BxplorExperience() {
             trigger: "#hero",
             start: "top top",
             end: "bottom top",
-            scrub: 0.6,
+            scrub: 0.65,
             onUpdate: (self) => {
               scrollProgressRef.current = self.progress;
             },
@@ -429,19 +423,32 @@ export function BxplorExperience() {
           cards.forEach((el) => {
             const isLeft = el.classList.contains("swipe-left");
             const isRight = el.classList.contains("swipe-right");
-            gsap.from(el, {
-              x: isLeft ? -24 : isRight ? 24 : 0,
-              y: isLeft || isRight ? 16 : 26,
-              opacity: 0,
-              duration: 0.7,
-              ease: "power3.out",
-              clearProps: "transform",
-              scrollTrigger: {
-                trigger: el,
-                start: "top 88%",
-                once: true,
+            const isTop = el.classList.contains("swipe-top");
+
+            gsap.fromTo(
+              el,
+              {
+                x: isLeft ? -44 : isRight ? 44 : 0,
+                y: isTop ? -26 : 44,
+                scale: 0.96,
+                opacity: 0,
               },
-            });
+              {
+                x: 0,
+                y: 0,
+                scale: 1,
+                opacity: 1,
+                ease: "none",
+                force3D: true,
+                scrollTrigger: {
+                  trigger: el,
+                  start: "top 95%",
+                  end: "top 64%",
+                  scrub: 0.85,
+                  invalidateOnRefresh: true,
+                },
+              }
+            );
           });
         }
       );
@@ -874,7 +881,7 @@ export function BxplorExperience() {
                     key={pkg.id}
                     className={`${dirClass} bx-card relative flex flex-col justify-between rounded-3xl border p-6 sm:p-7 lg:p-8 ${
                       pkg.highlighted
-                        ? "z-10 border-[#12A8F6]/75 bg-gradient-to-b from-[#0C2548] via-[#091D3A] to-[#061326] shadow-[0_30px_95px_-22px_rgba(18,168,246,0.48)] lg:scale-[1.03] lg:py-10"
+                        ? "z-10 border-[#12A8F6]/75 bg-gradient-to-b from-[#0C2548] via-[#091D3A] to-[#061326] shadow-[0_30px_95px_-22px_rgba(18,168,246,0.48)] ring-1 ring-[#12A8F6]/45 lg:-my-4 lg:py-10"
                         : "border-white/[0.09] bg-[#071426]"
                     }`}
                   >

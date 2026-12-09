@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${syne.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark scroll-smooth h-full antialiased`}
+      className={`${syne.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full bg-[#030B17] text-[#F8FAFC] font-sans selection:bg-[#12A8F6]/30 selection:text-white overflow-x-hidden">
         {children}
