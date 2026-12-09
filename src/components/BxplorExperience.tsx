@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -130,31 +131,20 @@ interface PackageTier {
 
 const PACKAGES: PackageTier[] = [
   {
-    id: "digital-engine",
-    name: "Digital & Lead Engine",
-    price: "₹45,000",
-    cadence: "/ month",
-    subtitle: "Complete digital management, Meta ads execution, and sales calling.",
-    features: [
-      "Full Social Media Management",
-      "Meta Ads Campaign Setup & Management",
-      "Targeted Real Estate Lead Generation",
-      "Dedicated Sales Management & Calling Follow-up",
-      "Monthly Performance & Lead Reporting",
-    ],
-  },
-  {
     id: "growth-combo",
     name: "Growth & Content Combo",
     price: "₹60,000",
     cadence: "/ month",
-    subtitle: "Digital management + monthly video, drone & influencer shoots.",
+    subtitle:
+      "Agency management + monthly drone & influencer content production (client runs ad spend separately).",
     breakdown: [
       { label: "Digital, Social, Ads & Sales Management", amount: "₹45,000" },
-      { label: "4 Videos, Drone, Influencer & Edit", amount: "₹15,000" },
+      { label: "4 Videos, Drone, Influencer & Editing", amount: "₹15,000" },
     ],
     features: [
-      "Everything in Digital & Lead Engine",
+      "Full Social Media & Meta Ads Management",
+      "Targeted Real Estate Lead Generation",
+      "Dedicated Sales Management & Calling Follow-up",
       "4 Promotional Videos every month",
       "Aerial Drone Shoot & Professional Editing",
       "On-Camera Influencer / Presenter Included",
@@ -164,11 +154,11 @@ const PACKAGES: PackageTier[] = [
   {
     id: "accelerator",
     name: "Complete Project Accelerator",
-    badge: "Most Popular · Free Website",
+    badge: "Most Recommended · Free Website",
     price: "₹90,000",
     cadence: "/ month",
     subtitle:
-      "End-to-end real estate launch system — branding, 3D layout, FREE custom website, film production, sales management, and ad spend.",
+      "The high-value sweet spot — branding, 3D layout, FREE custom website, film production, sales management, and ad spend.",
     highlighted: true,
     freeWebsiteBonus: true,
     breakdown: [
@@ -186,6 +176,29 @@ const PACKAGES: PackageTier[] = [
       "On-Camera Influencer / Presenter Featured in Project Videos",
       "₹30,000 Direct Meta Ad Spend Transparently Managed",
       "Weekly Lead Pipeline, Calling & ROI Performance Reports",
+    ],
+  },
+  {
+    id: "signature-dominance",
+    name: "Signature Dominance Suite",
+    badge: "Enterprise Launch",
+    price: "₹1,45,000",
+    cadence: "/ month",
+    subtitle:
+      "Built for flagship townships & luxury launches — full 3D walkthroughs, multi-channel ads, investor outreach, and sales closing.",
+    breakdown: [
+      { label: "Omnichannel Ads, Social & Sales Desk", amount: "₹65,000" },
+      { label: "8 Reels, FPV Drone, 3D Walkthrough & Influencers", amount: "₹30,000" },
+      { label: "Client Meta + Google Ad Spend Budget", amount: "₹50,000" },
+    ],
+    features: [
+      "Everything in Complete Project Accelerator + FREE Multi-Page 3D Website",
+      "Personalized 3D Architectural Walkthrough & Interactive Floorplans",
+      "8 Monthly Promo Reels + FPV Drone + Dual Influencer Shoots",
+      "Meta, Google Search & YouTube High-Intent Ad Campaigns",
+      "Dedicated Sales Closing Support, CRM & WhatsApp Automation",
+      "Exclusive Broker & NRI / HNI Investor Network Outreach",
+      "Priority 48-Hour Shoot-to-Ad Turnaround & Bi-Weekly Reviews",
     ],
   },
 ];
@@ -472,6 +485,12 @@ export function BxplorExperience() {
             <a href="#portfolio" className="transition-colors hover:text-white">
               Portfolio
             </a>
+            <Link
+              href="/99-heights"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#12A8F6]/40 bg-[#12A8F6]/10 px-3 py-1 text-xs font-semibold text-[#38BDF8] transition hover:bg-[#12A8F6]/20"
+            >
+              99 Heights 3D
+            </Link>
             <a href="#faq" className="transition-colors hover:text-white">
               FAQ
             </a>
@@ -509,11 +528,18 @@ export function BxplorExperience() {
                 Free Website Offer
               </a>
               <a href="#packages" onClick={() => setMobileMenuOpen(false)}>
-                Packages (₹45K / ₹60K / ₹90K)
+                Packages (₹60K / ₹90K / ₹1.45L)
               </a>
               <a href="#portfolio" onClick={() => setMobileMenuOpen(false)}>
                 Portfolio (Santosh Complex)
               </a>
+              <Link
+                href="/99-heights"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-[#38BDF8]"
+              >
+                99 Heights 3D Walkthrough
+              </Link>
               <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
                 FAQ
               </a>
@@ -835,7 +861,7 @@ export function BxplorExperience() {
               </p>
             </div>
 
-            <div className="mt-12 grid grid-cols-1 gap-6 sm:mt-14 lg:grid-cols-3 lg:gap-7">
+            <div className="mt-12 grid grid-cols-1 items-stretch gap-6 sm:mt-14 lg:grid-cols-3 lg:items-center lg:gap-7">
               {PACKAGES.map((pkg, idx) => {
                 const dirClass =
                   idx === 0
@@ -848,14 +874,20 @@ export function BxplorExperience() {
                     key={pkg.id}
                     className={`${dirClass} bx-card relative flex flex-col justify-between rounded-3xl border p-6 sm:p-7 lg:p-8 ${
                       pkg.highlighted
-                        ? "border-[#12A8F6]/65 bg-gradient-to-b from-[#0A1F3C] to-[#061326] shadow-[0_24px_80px_-24px_rgba(18,168,246,0.38)]"
+                        ? "z-10 border-[#12A8F6]/75 bg-gradient-to-b from-[#0C2548] via-[#091D3A] to-[#061326] shadow-[0_30px_95px_-22px_rgba(18,168,246,0.48)] lg:scale-[1.03] lg:py-10"
                         : "border-white/[0.09] bg-[#071426]"
                     }`}
                   >
                     <div>
                       {pkg.badge && (
                         <div className="mb-4">
-                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#12A8F6] px-3.5 py-1 font-mono text-[11px] font-semibold text-[#030B17]">
+                          <span
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1 font-mono text-[11px] font-semibold ${
+                              pkg.highlighted
+                                ? "bg-[#12A8F6] text-[#030B17]"
+                                : "border border-white/15 bg-white/[0.06] text-slate-200"
+                            }`}
+                          >
                             <Sparkles className="h-3 w-3 shrink-0" />
                             {pkg.badge}
                           </span>
@@ -938,6 +970,15 @@ export function BxplorExperience() {
                 );
               })}
             </div>
+
+            <p className="swipe-bottom mt-8 text-center text-xs text-slate-400 sm:text-sm">
+              Need digital, Meta Ads &amp; sales management only (without monthly
+              shoots)? Custom management plans start at{" "}
+              <span className="font-mono font-semibold text-white">
+                ₹45,000 / month
+              </span>
+              .
+            </p>
           </div>
         </section>
 
@@ -1259,6 +1300,9 @@ export function BxplorExperience() {
                         >
                           <option>
                             Complete Project Accelerator (₹90,000 / mo · Free Website)
+                          </option>
+                          <option>
+                            Signature Dominance Suite (₹1,45,000 / mo)
                           </option>
                           <option>Growth &amp; Content Combo (₹60,000 / mo)</option>
                           <option>Digital &amp; Lead Engine (₹45,000 / mo)</option>
