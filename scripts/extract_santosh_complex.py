@@ -586,8 +586,8 @@ def main() -> None:
         (215.0, 258.0),  # Past A1/C1
         (292.0, 202.0),  # Inner courtyard west aisle
         (356.0, 178.0),  # Inner courtyard apex aisle
-        (428.0, 226.0),  # Inner courtyard east aisle (clear of E4 awning!)
-        (452.0, 294.0),  # East 40' driveway centerline
+        (397.0, 217.0),  # Inner courtyard east aisle (strictly on 40' asphalt road, clear of Block B corridor & E4!)
+        (431.0, 286.0),  # East 40' driveway centerline (strictly between D3 and Block B corridor!)
         (468.0, 366.0),  # OUT gate
         (482.0, 446.0),  # Clear East exit lane (West of NHAI Store)
         (486.0, 558.0),  # Merge South onto NH-344 highway lane
