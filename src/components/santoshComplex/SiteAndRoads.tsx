@@ -506,7 +506,7 @@ export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
         <meshStandardMaterial color="#f8fafc" roughness={0.5} side={THREE.DoubleSide} />
       </instancedMesh>
 
-      {/* NH-344 YAMUNANAGAR 4-Lane Divided Highway (South Frontage) */}
+      {/* NH-344 SARSAWA TOLL PLAZA 4-Lane Divided Highway (South Frontage) */}
       <group
         position={[highwayInfo.cx, 0.06, highwayInfo.cz]}
         rotation={[0, -highwayInfo.angle, 0]}

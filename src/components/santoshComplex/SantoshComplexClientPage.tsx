@@ -13,7 +13,7 @@ const SantoshComplexStudio = dynamic(
           LOADING SANTOSH COMPLEX 3D STUDIO...
         </p>
         <p className="text-xs text-slate-400">
-          34 CAD Outlets · 13&apos; Arched Corridors · NH-344 Yamunanagar
+          34 CAD Outlets · 13&apos; Arched Corridors · NH-344 Sarsawa Toll Plaza
         </p>
       </div>
     ),

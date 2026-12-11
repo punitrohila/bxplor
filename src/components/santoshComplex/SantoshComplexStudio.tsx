@@ -421,7 +421,7 @@ export function SantoshComplexStudio() {
                 SANTOSH COMPLEX
               </span>
               <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
-                NH-344 YAMUNANAGAR
+                NH-344 SARSAWA TOLL PLAZA
               </span>
             </div>
             <p className="text-[11px] text-slate-400">

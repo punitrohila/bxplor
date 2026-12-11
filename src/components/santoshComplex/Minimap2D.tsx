@@ -140,7 +140,7 @@ export function Minimap2D({ data, selectedId, telemetryRef, onTeleport }: Props)
       // Label
       ctx.fillStyle = "rgba(226, 232, 240, 0.65)";
       ctx.font = "600 9px ui-monospace, monospace";
-      ctx.fillText("NH-344 YAMUNANAGAR", 10, H - 7);
+      ctx.fillText("NH-344 SARSAWA TOLL PLAZA", 10, H - 7);
 
       rafId = requestAnimationFrame(render);
     };

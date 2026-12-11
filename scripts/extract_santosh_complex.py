@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CAD-accurate vector extractor for Santosh Complex (NH-344 Yamunanagar).
+CAD-accurate vector extractor for Santosh Complex (NH-344 Sarsawa Toll Plaza).
 Reads C:\\Users\\punit\\Downloads\\ground floor layout plan.pdf and outputs:
   - src/data/santosh-complex-masterplan.json
   - public/santosh-complex-blueprint.png  (UV-aligned 1:1 with world bounds)
@@ -899,7 +899,7 @@ def main() -> None:
     masterplan = {
         "meta": {
             "name": "Santosh Complex",
-            "subtitle": "Proposed Plan for Outlets — NH-344 Yamunanagar",
+            "subtitle": "Proposed Plan for Outlets — NH-344 Sarsawa Toll Plaza",
             "architect": "Dream World Architect & Interior Designer",
             "revisionDate": "08-05-2026",
             "scalePtPerFt": round(pt_per_ft, 5),
