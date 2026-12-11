@@ -493,6 +493,12 @@ export function BxplorExperience() {
               Portfolio
             </a>
             <Link
+              href="/santosh-complex"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300 transition hover:bg-amber-400/20"
+            >
+              Santosh Complex 3D
+            </Link>
+            <Link
               href="/99-heights"
               className="inline-flex items-center gap-1.5 rounded-full border border-[#12A8F6]/40 bg-[#12A8F6]/10 px-3 py-1 text-xs font-semibold text-[#38BDF8] transition hover:bg-[#12A8F6]/20"
             >
@@ -540,6 +546,13 @@ export function BxplorExperience() {
               <a href="#portfolio" onClick={() => setMobileMenuOpen(false)}>
                 Portfolio (Santosh Complex)
               </a>
+              <Link
+                href="/santosh-complex"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-amber-300"
+              >
+                Santosh Complex 3D Walkthrough
+              </Link>
               <Link
                 href="/99-heights"
                 onClick={() => setMobileMenuOpen(false)}

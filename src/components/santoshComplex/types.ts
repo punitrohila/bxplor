@@ -1,0 +1,168 @@
+export type BlockId = "A" | "B" | "C" | "D" | "E";
+
+export type UnitKind = "anchor" | "sco";
+
+export type CoreKind = "corridor" | "apex_upper" | "toilet" | "lift" | "ancillary" | "utility";
+
+export type TimeOfDayPreset = "golden" | "daylight" | "twilight";
+
+export type CameraMode = "cinematic" | "orbit" | "walk" | "topdown";
+
+export type ZonePresetId =
+  | "overview"
+  | "entry"
+  | "nikBakers"
+  | "blockA"
+  | "apexFoyer"
+  | "blockB"
+  | "b11Anchor"
+  | "centralSouth"
+  | "centralIsland"
+  | "eastGarden";
+
+export interface FacadeEdgeInfo {
+  mid: [number, number];
+  normal?: [number, number];
+  length: number;
+  rotY: number;
+}
+
+export interface CommercialUnit {
+  id: string;
+  label: string;
+  block: BlockId;
+  kind: UnitKind;
+  tenant: string | null;
+  subtitle: string;
+  dims: string;
+  widthFt: number;
+  depthFt: number;
+  sqft: number;
+  combinedSqft?: number | null;
+  floors: string;
+  heightM: number;
+  isAnchor: boolean;
+  facingAngleRad: number;
+  centroid: [number, number];
+  polygon: [number, number][];
+  upperPolygon?: [number, number][] | null;
+  facadeEdge?: FacadeEdgeInfo;
+}
+
+export interface CoreBlock {
+  id: string;
+  label: string;
+  kind: CoreKind;
+  heightM: number;
+  centroid: [number, number];
+  polygon: [number, number][];
+}
+
+export interface ParkedCarSlot {
+  pos: [number, number];
+  yawRad: number;
+}
+
+export interface MasterplanData {
+  meta: {
+    name: string;
+    subtitle: string;
+    architect: string;
+    revisionDate: string;
+    scalePtPerFt: number;
+    metersPerPt: number;
+    totalUnits: number;
+    totalParkedCars: number;
+    dimensions: {
+      southFrontageFt: string;
+      nwWingFt: string;
+      neWingFt: string;
+      sideRoadFt: string;
+      corridorWidthFt: string;
+      drivewayWidthFt: string;
+    };
+    counts: Record<BlockId, number>;
+  };
+  blueprint: {
+    image: string;
+    widthM: number;
+    heightM: number;
+    center: [number, number];
+    bounds: {
+      minX: number;
+      maxX: number;
+      minZ: number;
+      maxZ: number;
+    };
+  };
+  siteBoundary: [number, number][];
+  nh344Polyline: [number, number][];
+  sideRoad50ft: {
+    start: [number, number];
+    end: [number, number];
+    widthM: number;
+    angleRad: number;
+  };
+  gates: {
+    in: [number, number];
+    out: [number, number];
+  };
+  colonnades: {
+    blockA: [number, number][];
+    blockB: [number, number][];
+    blockAAngleRad: number;
+    blockBAngleRad: number;
+  };
+  units: CommercialUnit[];
+  coreBlocks: CoreBlock[];
+  vWingRoofPolygon: [number, number][];
+  centralIslandRoofPolygon: [number, number][];
+  b11RoofRings: [number, number][][];
+  signageAnchors: {
+    c1South: FacadeEdgeInfo;
+    c1West: FacadeEdgeInfo;
+    c2to5South: FacadeEdgeInfo;
+    d1to3South: FacadeEdgeInfo;
+    d3East: FacadeEdgeInfo;
+    a1Front: FacadeEdgeInfo;
+    b11Front: FacadeEdgeInfo;
+  };
+  planters: [number, number][][];
+  parkedCars: ParkedCarSlot[];
+  circulationLoop: [number, number][];
+  landmarks: {
+    center: [number, number];
+    pylon: [number, number];
+    nikBakers: [number, number];
+    blockA: [number, number];
+    apexFoyer: [number, number];
+    blockB: [number, number];
+    b11Anchor: [number, number];
+    centralIsland: [number, number];
+    centralSouth: [number, number];
+    eastGarden: [number, number];
+    stpUtility: [number, number];
+    inGate: [number, number];
+    outGate: [number, number];
+  };
+}
+
+export interface CameraTargetRequest {
+  position: [number, number, number];
+  target: [number, number, number];
+  nonce: number;
+}
+
+export interface CameraTelemetry {
+  x: number;
+  y: number;
+  z: number;
+  yawRad: number;
+}
+
+export interface CinematicChapter {
+  id: number;
+  title: string;
+  subtitle: string;
+  durationSec: number;
+}
