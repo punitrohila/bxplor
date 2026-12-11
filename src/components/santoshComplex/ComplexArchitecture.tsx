@@ -1008,17 +1008,19 @@ export function ComplexArchitecture({
             const [sx, sz] = cb.centroid;
             return (
               <group key={cb.id}>
-                {/* Low Limestone Utility Apron Pad (0.24m) + Sleek Louvered Service Enclosure */}
-                <mesh geometry={bodyGeo} position={[0, 0.14, 0]} receiveShadow material={materials.corniceMat} />
-                <mesh position={[sx - 2.2, 1.08, sz]} castShadow material={materials.limestoneMat}>
-                  <boxGeometry args={[4.0, 1.7, 2.4]} />
+                {/* Grounded Service Pad (y = -0.06..+0.34m so ZERO air gap over grass or asphalt!) */}
+                <mesh geometry={bodyGeo} position={[0, -0.06, 0]} scale={[1, 1.65, 1]} receiveShadow>
+                  <meshStandardMaterial color="#475569" roughness={0.88} />
                 </mesh>
-                <mesh position={[sx + 2.4, 1.25, sz - 0.9]} castShadow>
-                  <cylinderGeometry args={[1.1, 1.1, 2.0, 16]} />
+                <mesh position={[sx - 2.2, 1.04, sz]} castShadow material={materials.limestoneMat}>
+                  <boxGeometry args={[4.0, 1.45, 2.4]} />
+                </mesh>
+                <mesh position={[sx + 2.4, 1.2, sz - 0.9]} castShadow>
+                  <cylinderGeometry args={[1.05, 1.05, 1.8, 16]} />
                   <meshStandardMaterial color="#cbd5e1" roughness={0.48} metalness={0.32} />
                 </mesh>
-                <mesh position={[sx + 2.4, 1.25, sz + 1.5]} castShadow>
-                  <cylinderGeometry args={[0.98, 0.98, 1.85, 16]} />
+                <mesh position={[sx + 2.4, 1.2, sz + 1.5]} castShadow>
+                  <cylinderGeometry args={[0.92, 0.92, 1.65, 16]} />
                   <meshStandardMaterial color="#94a3b8" roughness={0.48} metalness={0.32} />
                 </mesh>
               </group>

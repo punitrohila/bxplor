@@ -890,7 +890,7 @@ def main() -> None:
         "b11Anchor": to_world(unit_polys_pt["B11"].centroid.x, unit_polys_pt["B11"].centroid.y),
         "centralIsland": to_world(305.0, 295.0),
         "centralSouth": to_world(282.0, 315.0),
-        "eastGarden": to_world(542.0, 456.0),
+        "eastGarden": to_world(528.0, 466.0),
         "stpUtility": to_world(stp_poly_pt.centroid.x, stp_poly_pt.centroid.y),
         "inGate": to_world(*in_gate_pt),
         "outGate": to_world(*out_gate_pt),

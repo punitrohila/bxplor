@@ -668,14 +668,14 @@ export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
         </mesh>
       </group>
 
-      {/* EAST POCKET GARDEN (Open Landscaped SE Corner: Lawn, Garden Swing Jhoola & Wooden Bench) */}
-      <group position={[egX, 0.16, egZ]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[18.0, 14.0]} />
+      {/* EAST POCKET GARDEN (Open Landscaped SE Corner: Grounded Lawn Pad, Jhoola Swing & Bench) */}
+      <group position={[egX, 0.04, egZ]}>
+        <mesh position={[0, 0.02, 0]} receiveShadow>
+          <boxGeometry args={[18.0, 0.24, 14.0]} />
           <meshStandardMaterial map={realGrassTex} color="#588e3d" roughness={0.92} />
         </mesh>
         {/* Garden Swing (Jhoola) A-Frame */}
-        <group position={[0, 0, 0]}>
+        <group position={[0, 0.14, 0]}>
           <mesh position={[-1.4, 1.4, 0]} castShadow>
             <cylinderGeometry args={[0.07, 0.09, 2.8, 8]} />
             <meshStandardMaterial color="#4a3122" roughness={0.7} />
@@ -695,7 +695,7 @@ export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
           </mesh>
         </group>
         {/* Park Bench */}
-        <group position={[3.6, 0, 2.0]} rotation={[0, -0.5, 0]}>
+        <group position={[3.6, 0.14, 2.0]} rotation={[0, -0.5, 0]}>
           <mesh position={[0, 0.45, 0]} castShadow>
             <boxGeometry args={[2.0, 0.1, 0.6]} />
             <meshStandardMaterial color="#8c5830" roughness={0.7} />
