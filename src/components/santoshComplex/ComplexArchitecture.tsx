@@ -11,7 +11,7 @@ import type {
   TimeOfDayPreset,
 } from "./types";
 import { type BuildSchedule, getBuildingRiseProgress } from "./buildSequence";
-import { buildCentralUnitHollowBundle } from "./centralHollowGeometry";
+import { buildUnitHollowBundle } from "./centralHollowGeometry";
 import {
   getFlutedWoodTexture,
   getPBRFacadeSet,
@@ -35,6 +35,8 @@ interface Props {
   timeOfDay: TimeOfDayPreset;
   buildClockRef?: React.MutableRefObject<BuildAnimClock>;
   buildSchedule?: BuildSchedule;
+  highlightedUnitIds?: Set<string>;
+  nightMixRef?: React.MutableRefObject<number>;
 }
 
 function makeShapeFromPoly(poly: [number, number][]): THREE.Shape {
@@ -192,12 +194,26 @@ export function ComplexArchitecture({
   timeOfDay,
   buildClockRef,
   buildSchedule,
+  highlightedUnitIds,
+  nightMixRef,
 }: Props) {
-  const isEvening = timeOfDay === "twilight" || timeOfDay === "golden";
+  const isEvening = timeOfDay === "twilight" || timeOfDay === "golden" || timeOfDay === "night";
   const facadeEmissiveIntensity =
-    timeOfDay === "twilight" ? 0.58 : timeOfDay === "golden" ? 0.18 : 0.06;
+    timeOfDay === "night"
+      ? 0.0
+      : timeOfDay === "twilight"
+      ? 0.58
+      : timeOfDay === "golden"
+      ? 0.18
+      : 0.06;
   const signEmissiveIntensity =
-    timeOfDay === "twilight" ? 1.15 : timeOfDay === "golden" ? 0.42 : 0.14;
+    timeOfDay === "night"
+      ? 1.48
+      : timeOfDay === "twilight"
+      ? 1.15
+      : timeOfDay === "golden"
+      ? 0.42
+      : 0.14;
 
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const oakTex = useLoader(THREE.TextureLoader, `${basePath}/tex/oak.jpg`);
@@ -231,7 +247,7 @@ export function ComplexArchitecture({
     []
   );
   const bbqCompanyTex = useMemo(
-    () => getSignageTexture("the-bbq-company", "The BBQ Company", "COURTYARD GRILL · C2–C5", "#121417", "#e5d7be", "#ffffff"),
+    () => getSignageTexture("the-bbq-company", "The BBQ Company", "FIRST FLOOR · ABOVE BIKANERVALA", "#121417", "#e5d7be", "#ffffff"),
     []
   );
   const timHortonsTex = useMemo(
@@ -277,6 +293,14 @@ export function ComplexArchitecture({
       emissiveIntensity: 0.55,
       roughness: 0.35,
     });
+    const listingYellowMat = new THREE.MeshStandardMaterial({
+      color: "#facc15",
+      emissive: new THREE.Color("#eab308"),
+      emissiveIntensity: 0.44,
+      roughness: 0.34,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
     const hoverFacadeMat = new THREE.MeshStandardMaterial({
       map: centralPBR.map,
       color: "#e0f2fe",
@@ -303,6 +327,38 @@ export function ComplexArchitecture({
     const centralMasonryCharcoalMat = new THREE.MeshStandardMaterial({
       color: "#3f3b37",
       roughness: 0.76,
+      side: THREE.DoubleSide,
+    });
+    const wingMasonryBrickMat = new THREE.MeshStandardMaterial({
+      map: travertine.map,
+      bumpMap: travertine.bumpMap,
+      bumpScale: 0.04,
+      color: "#a85241",
+      roughness: 0.72,
+      side: THREE.DoubleSide,
+    });
+    const wingMasonryGreenMat = new THREE.MeshStandardMaterial({
+      map: travertine.map,
+      bumpMap: travertine.bumpMap,
+      bumpScale: 0.04,
+      color: "#738867",
+      roughness: 0.72,
+      side: THREE.DoubleSide,
+    });
+    const wingMasonryPeachMat = new THREE.MeshStandardMaterial({
+      map: travertine.map,
+      bumpMap: travertine.bumpMap,
+      bumpScale: 0.035,
+      color: "#e2bfaa",
+      roughness: 0.74,
+      side: THREE.DoubleSide,
+    });
+    const wingMasonrySageMat = new THREE.MeshStandardMaterial({
+      map: travertine.map,
+      bumpMap: travertine.bumpMap,
+      bumpScale: 0.035,
+      color: "#c6d1bf",
+      roughness: 0.74,
       side: THREE.DoubleSide,
     });
     const centralStorefrontGlassMat = new THREE.MeshPhysicalMaterial({
@@ -373,10 +429,15 @@ export function ComplexArchitecture({
       wingSageMat,
       recessedShopMat,
       selectedFacadeMat,
+      listingYellowMat,
       hoverFacadeMat,
       limestoneMat,
       centralMasonryCreamMat,
       centralMasonryCharcoalMat,
+      wingMasonryBrickMat,
+      wingMasonryGreenMat,
+      wingMasonryPeachMat,
+      wingMasonrySageMat,
       centralStorefrontGlassMat,
       darkMullionMat,
       interiorGhostShellMat,
@@ -422,9 +483,11 @@ export function ComplexArchitecture({
     [data.units]
   );
 
-  // Per-unit geometries (so EVERY building & roof rises seamlessly on its own timeline + Cutaway slices roofs!)
+  const blockAUnitsList = useMemo(() => data.units.filter((u) => u.block === "A"), [data.units]);
+  const blockBUnitsList = useMemo(() => data.units.filter((u) => u.block === "B"), [data.units]);
+
+  // Per-unit hollow glazed geometries across ALL 30 units (Block A, B, C, D, E front & back elevations!)
   const unitGeometries = useMemo(() => {
-    const CORRIDOR_H = 4.32;
     const makeRoofSlice = (poly: [number, number][], thickness: number) => {
       const s = makeShapeFromPoly(poly);
       const g = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: false });
@@ -434,37 +497,26 @@ export function ComplexArchitecture({
 
     return data.units.map((u) => {
       const isCentral = u.block === "C" || u.block === "D" || u.block === "E";
-      const hollowBundle = isCentral ? buildCentralUnitHollowBundle(u, centralUnitsList) : null;
+      const peers =
+        u.block === "A" ? blockAUnitsList : u.block === "B" ? blockBUnitsList : centralUnitsList;
+      const hollowBundle = buildUnitHollowBundle(u, peers);
       const capPoly = u.upperPolygon && u.upperPolygon.length >= 3 ? u.upperPolygon : u.polygon;
       const roofCapGeo = makeRoofSlice(capPoly, 0.42);
       const beltCapGeo =
         u.block === "A" || u.block === "B" ? makeRoofSlice(capPoly, 0.24) : null;
 
-      if (u.upperPolygon && u.upperPolygon.length >= 3) {
-        const upperH = u.heightM - CORRIDOR_H;
-        return {
-          unit: u,
-          isCentral,
-          hasIntegratedCorridor: true,
-          groundGeo: createFacadeExtrudeGeometry(u.polygon, CORRIDOR_H),
-          upperGeo: createFacadeExtrudeGeometry(u.upperPolygon, upperH),
-          hollowBundle,
-          roofCapGeo,
-          beltCapGeo,
-        };
-      }
       return {
         unit: u,
         isCentral,
-        hasIntegratedCorridor: false,
-        groundGeo: isCentral ? null : createFacadeExtrudeGeometry(u.polygon, u.heightM),
-        upperGeo: null,
+        hasIntegratedCorridor: Boolean(!isCentral && u.upperPolygon && u.upperPolygon.length >= 3),
+        groundGeo: null as THREE.BufferGeometry | null,
+        upperGeo: null as THREE.BufferGeometry | null,
         hollowBundle,
         roofCapGeo,
         beltCapGeo,
       };
     });
-  }, [data.units, centralUnitsList]);
+  }, [data.units, centralUnitsList, blockAUnitsList, blockBUnitsList]);
 
   const b11Unit = useMemo(() => data.units.find((u) => u.id === "B11"), [data.units]);
   const a1Unit = useMemo(() => data.units.find((u) => u.id === "A1"), [data.units]);
@@ -577,55 +629,11 @@ export function ComplexArchitecture({
     return bays;
   }, [data.colonnades, nearestWingUnitId]);
 
-  // Projecting pilasters on Block A/B wings (Central Complex pilasters are baked cleanly inside centralHollowGeometry!)
-  const pilasterSlots = useMemo(() => {
-    const slots: { x: number; y: number; z: number; h: number; rotY: number; isDark: boolean; unitId: string }[] = [];
-
-    for (const [x, z] of data.colonnades.blockA) {
-      slots.push({
-        x,
-        y: 4.48 + 3.45,
-        z,
-        h: 6.9,
-        rotY: -data.colonnades.blockAAngleRad + Math.PI / 2,
-        isDark: false,
-        unitId: nearestWingUnitId(x, z),
-      });
-    }
-    for (const [x, z] of data.colonnades.blockB) {
-      slots.push({
-        x,
-        y: 4.48 + 3.45,
-        z,
-        h: 6.9,
-        rotY: -data.colonnades.blockBAngleRad + Math.PI / 2,
-        isDark: false,
-        unitId: nearestWingUnitId(x, z),
-      });
-    }
-    for (const u of data.units) {
-      if (u.upperPolygon || !u.facadeEdge || u.block === "C" || u.block === "D" || u.block === "E") continue;
-      const e = u.facadeEdge;
-      const nx = e.normal?.[0] ?? 0;
-      const nz = e.normal?.[1] ?? 1;
-      const tx = -nz;
-      const tz = nx;
-      const count = Math.max(2, Math.round(e.length / 5.48) + 1);
-      for (let i = 0; i < count; i++) {
-        const s = (i / (count - 1) - 0.5) * e.length;
-        slots.push({
-          x: e.mid[0] + tx * s + nx * 0.14,
-          y: 0.14 + u.heightM / 2,
-          z: e.mid[1] + tz * s + nz * 0.14,
-          h: u.heightM,
-          rotY: e.rotY,
-          isDark: false,
-          unitId: u.id,
-        });
-      }
-    }
-    return slots;
-  }, [data.colonnades, data.units, nearestWingUnitId]);
+  // Integral structural pilasters are now cleanly unified inside buildUnitHollowBundle for ALL blocks A-E!
+  const pilasterSlots = useMemo(
+    () => [] as { x: number; y: number; z: number; h: number; rotY: number; isDark: boolean; unitId: string }[],
+    []
+  );
 
   const creamPilasters = useMemo(() => pilasterSlots.filter((p) => !p.isDark), [pilasterSlots]);
   const darkPilasters = useMemo(() => pilasterSlots.filter((p) => p.isDark), [pilasterSlots]);
@@ -650,6 +658,9 @@ export function ComplexArchitecture({
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const wasActiveRef = useRef<boolean | null>(null);
+  const lastNightMixRef = useRef<number>(-1);
+  const colorTmpDay = useMemo(() => new THREE.Color(), []);
+  const colorTmpNight = useMemo(() => new THREE.Color(), []);
 
   // Sync static instances cleanly on mount / prop change AND dynamically during Play/Replay wave!
   const applyInstanceWave = React.useCallback(
@@ -776,6 +787,39 @@ export function ComplexArchitecture({
   }, [applyInstanceWave, showBuildings, buildClockRef]);
 
   useFrame(() => {
+    // 1. Dynamic 3s Night Darkening on Building Envelopes (runs only when nightMix changes)
+    const targetNm = THREE.MathUtils.clamp(
+      nightMixRef?.current ?? (timeOfDay === "night" ? 1 : 0),
+      0,
+      1
+    );
+    if (Math.abs(targetNm - lastNightMixRef.current) > 0.002) {
+      lastNightMixRef.current = targetNm;
+      const lerpTint = (mat: THREE.MeshStandardMaterial, dayHex: string, nightHex: string) => {
+        colorTmpDay.set(dayHex);
+        colorTmpNight.set(nightHex);
+        mat.color.copy(colorTmpDay).lerp(colorTmpNight, targetNm);
+      };
+      lerpTint(materials.facadeMat, "#ffffff", "#252c3f");
+      lerpTint(materials.redBrickMat, "#ffffff", "#3a272b");
+      lerpTint(materials.sageGreenMat, "#ffffff", "#28322c");
+      lerpTint(materials.blockECharcoalMat, "#ffffff", "#1d222f");
+      lerpTint(materials.wingCreamMat, "#ffffff", "#2b3246");
+      lerpTint(materials.wingPeachMat, "#ffffff", "#382c32");
+      lerpTint(materials.wingSageMat, "#ffffff", "#26332e");
+      lerpTint(materials.recessedShopMat, "#ffffff", "#2e3549");
+      lerpTint(materials.centralMasonryCreamMat, "#eee4d4", "#283044");
+      lerpTint(materials.centralMasonryCharcoalMat, "#3f3b37", "#181d2a");
+      lerpTint(materials.wingMasonryBrickMat, "#a85241", "#3a2528");
+      lerpTint(materials.wingMasonryGreenMat, "#738867", "#232e27");
+      lerpTint(materials.wingMasonryPeachMat, "#e2bfaa", "#362a2e");
+      lerpTint(materials.wingMasonrySageMat, "#c6d1bf", "#25302c");
+      lerpTint(materials.corniceMat, "#e4d9c7", "#232a3b");
+      lerpTint(materials.roofMat, "#dad4c9", "#181f2e");
+      lerpTint(materials.limestoneMat, "#ede4d5", "#2c3448");
+      lerpTint(materials.sageCrownMat, "#728561", "#202b24");
+    }
+
     if (!showBuildings) return;
     const bc = buildClockRef?.current;
     const bs = buildSchedule;
@@ -871,25 +915,26 @@ export function ComplexArchitecture({
         unitGeometries.map(
           ({ unit, isCentral, hasIntegratedCorridor, groundGeo, upperGeo, hollowBundle, roofCapGeo, beltCapGeo }) => {
             const isSel = selectedId === unit.id;
+            const isListed = Boolean(highlightedUnitIds?.has(unit.id));
             const isHov = hoveredId === unit.id;
 
-            let baseWallMat = materials.facadeMat;
+            let baseWallMat = materials.centralMasonryCreamMat;
             if (unit.id === "A1") {
-              baseWallMat = materials.redBrickMat;
+              baseWallMat = materials.wingMasonryBrickMat;
             } else if (unit.id === "B11") {
-              baseWallMat = materials.sageGreenMat;
+              baseWallMat = materials.wingMasonryGreenMat;
             } else if (unit.block === "E") {
-              baseWallMat = materials.blockECharcoalMat;
+              baseWallMat = materials.centralMasonryCharcoalMat;
             } else if (unit.id === "A5" || unit.id === "A8" || unit.id === "B4" || unit.id === "B7") {
-              baseWallMat = materials.wingPeachMat;
+              baseWallMat = materials.wingMasonryPeachMat;
             } else if (unit.id === "A6" || unit.id === "A7" || unit.id === "B5" || unit.id === "B6") {
-              baseWallMat = materials.wingSageMat;
-            } else if (unit.block === "A" || unit.block === "B") {
-              baseWallMat = materials.wingCreamMat;
+              baseWallMat = materials.wingMasonrySageMat;
             }
 
             const wallMat = isSel
               ? materials.selectedFacadeMat
+              : isListed
+              ? materials.listingYellowMat
               : isHov
               ? materials.hoverFacadeMat
               : ghostWings
@@ -919,21 +964,13 @@ export function ComplexArchitecture({
                   unitGroupRefs.current[unit.id] = el;
                 }}
               >
-                {/* 1. Hollow Perforated Central Complex Bays (Walkable Doors + See-Through Glass + Arches!) */}
-                {isCentral && hollowBundle ? (
+                {/* 1. Hollow Perforated Architectural Bays across ALL Blocks A, B, C, D & E (Front, Side & Back Glass + Arches!) */}
+                {hollowBundle ? (
                   <group position={[0, 0.14, 0]} {...clickHandlers}>
                     <mesh
                       geometry={hollowBundle.masonryGeo}
-                      material={
-                        isSel
-                          ? materials.selectedFacadeMat
-                          : isHov
-                          ? materials.hoverFacadeMat
-                          : unit.block === "E"
-                          ? materials.centralMasonryCharcoalMat
-                          : materials.centralMasonryCreamMat
-                      }
-                      castShadow
+                      material={wallMat}
+                      castShadow={!ghostWings}
                       receiveShadow
                     />
                     <mesh
@@ -946,8 +983,8 @@ export function ComplexArchitecture({
                     />
                     <mesh
                       geometry={hollowBundle.signTrimGeo}
-                      material={materials.corniceMat}
-                      castShadow
+                      material={ghostWings ? materials.interiorGhostShellMat : materials.corniceMat}
+                      castShadow={!ghostWings}
                     />
                   </group>
                 ) : hasIntegratedCorridor && groundGeo && upperGeo ? (
@@ -959,9 +996,13 @@ export function ComplexArchitecture({
                           ? materials.invisibleCapMat
                           : ghostWings
                           ? materials.interiorGhostShellMat
+                          : isListed
+                          ? materials.listingYellowMat
                           : materials.roofMat,
                         isSel
                           ? materials.selectedFacadeMat
+                          : isListed
+                          ? materials.listingYellowMat
                           : ghostWings
                           ? materials.interiorGhostShellMat
                           : materials.recessedShopMat,
@@ -978,6 +1019,8 @@ export function ComplexArchitecture({
                           ? materials.invisibleCapMat
                           : ghostWings
                           ? materials.interiorGhostShellMat
+                          : isListed
+                          ? materials.listingYellowMat
                           : materials.roofMat,
                         wallMat,
                       ]}
@@ -1012,7 +1055,7 @@ export function ComplexArchitecture({
                 {!hideRoofsForCutaway && (
                   <mesh
                     geometry={roofCapGeo}
-                    material={materials.corniceMat}
+                    material={isListed ? materials.listingYellowMat : materials.corniceMat}
                     position={[0, unit.heightM + 0.14, 0]}
                     receiveShadow
                   />
@@ -1124,33 +1167,21 @@ export function ComplexArchitecture({
                   </>
                 )}
 
-                {/* C2..C5 — GF "SIGNAGE" Panels + Single Wide FF "The BBQ Company" Span (C3+C4) */}
+                {/* C2..C5 — GF & FF Neo-Classical "SIGNAGE" Panels */}
                 {unit.block === "C" && unit.id !== "C1" && unit.facadeEdge && (
                   <>
                     <mesh position={[unit.facadeEdge.mid[0], 4.7, unit.facadeEdge.mid[1] + 0.24]}>
                       <boxGeometry args={[unit.facadeEdge.length * 0.82, 1.14, 0.2]} />
                       <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.4} />
                     </mesh>
-                    {unit.id === "C3" ? (
-                      <mesh position={[unit.facadeEdge.mid[0] + unit.facadeEdge.length * 0.5, 9.58, unit.facadeEdge.mid[1] + 0.24]}>
-                        <boxGeometry args={[unit.facadeEdge.length * 1.88, 1.24, 0.22]} />
-                        <meshStandardMaterial
-                          map={bbqCompanyTex}
-                          emissive="#ffffff"
-                          emissiveMap={bbqCompanyTex}
-                          emissiveIntensity={signEmissiveIntensity * 0.6}
-                        />
-                      </mesh>
-                    ) : unit.id === "C2" || unit.id === "C5" ? (
-                      <mesh position={[unit.facadeEdge.mid[0], 9.58, unit.facadeEdge.mid[1] + 0.24]}>
-                        <boxGeometry args={[unit.facadeEdge.length * 0.84, 1.24, 0.2]} />
-                        <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.4} />
-                      </mesh>
-                    ) : null}
+                    <mesh position={[unit.facadeEdge.mid[0], 9.58, unit.facadeEdge.mid[1] + 0.24]}>
+                      <boxGeometry args={[unit.facadeEdge.length * 0.84, 1.24, 0.2]} />
+                      <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.4} />
+                    </mesh>
                   </>
                 )}
 
-                {/* D1 — BIKANERVALA 48'-3" Triple-Arch Corner Signboards + Top "SIGNAGE" Crown Panels */}
+                {/* D1 — GF "BIKANERVALA" + FF Directly Above: "The BBQ Company" (South & East Return) */}
                 {unit.id === "D1" && (
                   <>
                     <mesh position={[sa.d1to3South.mid[0], 4.72, sa.d1to3South.mid[1] + 0.24]}>
@@ -1162,12 +1193,12 @@ export function ComplexArchitecture({
                       <meshStandardMaterial map={bikanerSignTex} emissive="#ff7b6b" emissiveMap={bikanerSignTex} emissiveIntensity={signEmissiveIntensity} />
                     </mesh>
                     <mesh position={[sa.d1to3South.mid[0], 9.65, sa.d1to3South.mid[1] + 0.24]}>
-                      <boxGeometry args={[sa.d1to3South.length * 0.88, 1.28, 0.22]} />
-                      <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.45} />
+                      <boxGeometry args={[sa.d1to3South.length * 0.92, 1.32, 0.24]} />
+                      <meshStandardMaterial map={bbqCompanyTex} emissive="#ffffff" emissiveMap={bbqCompanyTex} emissiveIntensity={signEmissiveIntensity * 0.85} />
                     </mesh>
                     <mesh position={[sa.d3East.mid[0] + 0.24, 9.65, sa.d3East.mid[1]]} rotation={[0, Math.PI / 2, 0]}>
-                      <boxGeometry args={[sa.d3East.length * 0.84, 1.28, 0.22]} />
-                      <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.45} />
+                      <boxGeometry args={[sa.d3East.length * 0.88, 1.32, 0.24]} />
+                      <meshStandardMaterial map={bbqCompanyTex} emissive="#ffffff" emissiveMap={bbqCompanyTex} emissiveIntensity={signEmissiveIntensity * 0.85} />
                     </mesh>
                   </>
                 )}

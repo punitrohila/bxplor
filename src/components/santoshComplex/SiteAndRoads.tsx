@@ -499,7 +499,7 @@ export function SiteAndRoads({
   return (
     <group name="SantoshComplexSiteAndRoads">
       {/* Physical Atmospheric Sky (Crisp Clear Daylight / GTA-6 Vice-City Golden Hour!) */}
-      {timeOfDay !== "twilight" && (
+      {timeOfDay !== "twilight" && timeOfDay !== "night" && (
         <Sky
           distance={4500}
           sunPosition={timeOfDay === "golden" ? [-115, 16, 78] : [85, 130, 95]}

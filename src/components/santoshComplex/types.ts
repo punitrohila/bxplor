@@ -4,9 +4,20 @@ export type UnitKind = "anchor" | "sco";
 
 export type CoreKind = "corridor" | "apex_upper" | "toilet" | "lift" | "ancillary" | "utility";
 
-export type TimeOfDayPreset = "golden" | "daylight" | "twilight";
+export type TimeOfDayPreset = "golden" | "daylight" | "twilight" | "night";
 
-export type CameraMode = "cinematic" | "orbit" | "walk" | "topdown";
+export type CameraMode = "cinematic" | "orbit" | "walk" | "topdown" | "tour";
+
+export interface RealEstateListing {
+  id: string;
+  address: string;
+  matchedUnitId: string | null;
+  priceCr: number;
+  priceLabel: string;
+  beds: string;
+  note: string;
+  booked?: boolean;
+}
 
 export type ZonePresetId =
   | "overview"

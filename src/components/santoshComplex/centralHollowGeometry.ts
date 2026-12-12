@@ -97,16 +97,397 @@ function pointToSegDist(px: number, pz: number, ax: number, az: number, bx: numb
   return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
 }
 
+function appendSharedWallSection(
+  mPos: number[],
+  mNorm: number[],
+  mUv: number[],
+  midX: number,
+  midZ: number,
+  dx: number,
+  dz: number,
+  edgeLen: number,
+  rotY: number,
+  yBase: number,
+  H: number,
+  hasPortal: boolean
+) {
+  if (hasPortal) {
+    const portalW = Math.min(3.2, edgeLen * 0.42);
+    const sideW = (edgeLen - portalW) / 2;
+    const pH = 3.5;
+    appendBox(
+      mPos,
+      mNorm,
+      mUv,
+      midX - dx * (portalW / 2 + sideW / 2),
+      yBase + H / 2,
+      midZ - dz * (portalW / 2 + sideW / 2),
+      sideW,
+      H,
+      0.22,
+      rotY
+    );
+    appendBox(
+      mPos,
+      mNorm,
+      mUv,
+      midX + dx * (portalW / 2 + sideW / 2),
+      yBase + H / 2,
+      midZ + dz * (portalW / 2 + sideW / 2),
+      sideW,
+      H,
+      0.22,
+      rotY
+    );
+    if (H > pH) {
+      appendBox(mPos, mNorm, mUv, midX, yBase + pH + (H - pH) / 2, midZ, portalW, H - pH, 0.22, rotY);
+    }
+  } else {
+    appendBox(mPos, mNorm, mUv, midX, yBase + H / 2, midZ, edgeLen, H, 0.22, rotY);
+  }
+}
+
+interface ExteriorEdgeStyle {
+  yBase: number;
+  floorHeight: number;
+  floorCount: 1 | 2;
+  wallT: number;
+  isArchedFirstFloor: boolean;
+  isArchedSecondFloor?: boolean;
+  hasDoorOnFirstFloor: boolean;
+  hasSlopedCanopy?: boolean;
+  isD1ThreeBay?: boolean;
+}
+
+function appendExteriorGlazedEdge(
+  mPos: number[],
+  mNorm: number[],
+  mUv: number[],
+  gPos: number[],
+  gNorm: number[],
+  gUv: number[],
+  fPos: number[],
+  fNorm: number[],
+  fUv: number[],
+  tPos: number[],
+  tNorm: number[],
+  tUv: number[],
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  dx: number,
+  dz: number,
+  nx: number,
+  nz: number,
+  edgeLen: number,
+  rotY: number,
+  style: ExteriorEdgeStyle
+) {
+  const midX = (x0 + x1) / 2;
+  const midZ = (z0 + z1) / 2;
+  const { yBase, floorHeight: H, floorCount, wallT } = style;
+  const isCurvedFacet = edgeLen < 1.35;
+
+  const bayCount = style.isD1ThreeBay
+    ? 3
+    : edgeLen < 3.6
+    ? 1
+    : Math.max(1, Math.round(edgeLen / 5.25));
+  const baySpan = edgeLen / bayCount;
+  const centerBayIdx = Math.floor(bayCount / 2);
+
+  // Story vertical splits relative to yBase
+  const gfFloorY = 0.24;
+  const topBandH = floorCount === 1 ? 0.52 : 0.74;
+  const topWinTop = H - topBandH;
+
+  if (floorCount === 1) {
+    // Single-story GF glazed curtain storefront (Wing ground floor)
+    appendBox(
+      mPos,
+      mNorm,
+      mUv,
+      midX,
+      yBase + topWinTop + topBandH / 2,
+      midZ,
+      edgeLen + (isCurvedFacet ? 0.06 : 0.08),
+      topBandH,
+      wallT + 0.08,
+      rotY
+    );
+    appendBox(
+      tPos,
+      tNorm,
+      tUv,
+      midX + nx * 0.12,
+      yBase + H - 0.12,
+      midZ + nz * 0.12,
+      edgeLen + (isCurvedFacet ? 0.08 : 0.22),
+      0.20,
+      0.22,
+      rotY
+    );
+  } else {
+    // 2-Story exterior facade: lower window tier + mid fascia spandrel + upper window tier + crown parapet
+    const lowerWinTop = Math.min(3.65, H * 0.44);
+    const midBandH = Math.max(0.86, H * 0.13);
+    const upperSillY = lowerWinTop + midBandH;
+    const upperWinTop = H - Math.max(0.95, H * 0.14);
+
+    // Mid spandrel band across entire edge
+    appendBox(
+      mPos,
+      mNorm,
+      mUv,
+      midX,
+      yBase + lowerWinTop + midBandH / 2,
+      midZ,
+      edgeLen + (isCurvedFacet ? 0.06 : 0.08),
+      midBandH,
+      wallT + 0.06,
+      rotY
+    );
+    // Top parapet cornice band across entire edge
+    const uTopH = Math.max(0.65, H - upperWinTop);
+    appendBox(
+      mPos,
+      mNorm,
+      mUv,
+      midX,
+      yBase + upperWinTop + uTopH / 2,
+      midZ,
+      edgeLen + (isCurvedFacet ? 0.06 : 0.10),
+      uTopH,
+      wallT + 0.10,
+      rotY
+    );
+    // Molded projecting upper & middle cornice ledges
+    appendBox(
+      tPos,
+      tNorm,
+      tUv,
+      midX + nx * 0.14,
+      yBase + H - 0.14,
+      midZ + nz * 0.14,
+      edgeLen + (isCurvedFacet ? 0.08 : 0.28),
+      0.24,
+      0.26,
+      rotY
+    );
+    appendBox(
+      tPos,
+      tNorm,
+      tUv,
+      midX + nx * 0.10,
+      yBase + upperSillY - 0.06,
+      midZ + nz * 0.10,
+      edgeLen + (isCurvedFacet ? 0.07 : 0.22),
+      0.18,
+      0.22,
+      rotY
+    );
+  }
+
+  if (style.hasSlopedCanopy) {
+    appendBox(
+      tPos,
+      tNorm,
+      tUv,
+      midX + nx * 0.55,
+      yBase + H - 0.55,
+      midZ + nz * 0.55,
+      edgeLen * 0.92,
+      0.22,
+      1.15,
+      rotY
+    );
+  }
+
+  const lowerWinTop = floorCount === 1 ? topWinTop : Math.min(3.65, H * 0.44);
+  const midBandH = floorCount === 2 ? Math.max(0.86, H * 0.13) : 0;
+  const upperSillY = lowerWinTop + midBandH;
+  const upperWinTop = H - Math.max(0.95, H * 0.14);
+
+  const appendSemiCircularArch = (
+    bx: number,
+    bz: number,
+    archBottomY: number,
+    archTopY: number,
+    clearSpan: number
+  ) => {
+    const winH = archTopY - archBottomY;
+    const archR = clearSpan * 0.49;
+    const archDrop = Math.min(winH * 0.42, archR * 0.62);
+    const springY = archTopY - archDrop;
+    const nSeg = 14;
+    const hd = (wallT + 0.05) * 0.5;
+    const cr = Math.cos(rotY);
+    const sr = Math.sin(rotY);
+    const toW = (lx: number, ly: number, lz: number): [number, number, number] => [
+      bx + lx * cr + lz * sr,
+      yBase + ly,
+      bz - lx * sr + lz * cr,
+    ];
+    const pushTriW = (
+      pA: [number, number, number],
+      pB: [number, number, number],
+      pC: [number, number, number],
+      nn: [number, number, number]
+    ) => {
+      mPos.push(...pA, ...pB, ...pC);
+      mNorm.push(...nn, ...nn, ...nn);
+      mUv.push(0, 0, 1, 0, 0.5, 1);
+    };
+
+    for (let s = 0; s < nSeg; s++) {
+      const a0 = (s / nSeg) * Math.PI;
+      const a1 = ((s + 1) / nSeg) * Math.PI;
+      const lx0 = -Math.cos(a0) * (clearSpan * 0.5);
+      const lx1 = -Math.cos(a1) * (clearSpan * 0.5);
+      const ay0 = springY + Math.sin(a0) * archDrop;
+      const ay1 = springY + Math.sin(a1) * archDrop;
+
+      for (const zSide of [-hd, hd]) {
+        const nn: [number, number, number] = [
+          Math.sin(rotY) * (zSide > 0 ? 1 : -1),
+          0,
+          Math.cos(rotY) * (zSide > 0 ? 1 : -1),
+        ];
+        const b0 = toW(lx0, ay0, zSide);
+        const b1 = toW(lx1, ay1, zSide);
+        const t1w = toW(lx1, archTopY + 0.02, zSide);
+        const t0w = toW(lx0, archTopY + 0.02, zSide);
+        if (zSide > 0) {
+          pushTriW(b0, b1, t1w, nn);
+          pushTriW(b0, t1w, t0w, nn);
+        } else {
+          pushTriW(b1, b0, t0w, nn);
+          pushTriW(b1, t0w, t1w, nn);
+        }
+      }
+      const uN: [number, number, number] = [0, -1, 0];
+      const f0 = toW(lx0, ay0, hd);
+      const f1 = toW(lx1, ay1, hd);
+      const r1 = toW(lx1, ay1, -hd);
+      const r0 = toW(lx0, ay0, -hd);
+      pushTriW(f0, r0, r1, uN);
+      pushTriW(f0, r1, f1, uN);
+
+      const segMidX = (lx0 + lx1) * 0.5;
+      const segMidY = (ay0 + ay1) * 0.5;
+      appendBox(
+        fPos,
+        fNorm,
+        fUv,
+        bx + dx * segMidX,
+        yBase + segMidY,
+        bz + dz * segMidX,
+        Math.hypot(lx1 - lx0, ay1 - ay0) * 0.92,
+        0.08,
+        0.09,
+        rotY
+      );
+    }
+    appendBox(
+      tPos,
+      tNorm,
+      tUv,
+      bx + nx * 0.14,
+      yBase + archTopY - 0.12,
+      bz + nz * 0.14,
+      0.26,
+      0.34,
+      0.16,
+      rotY
+    );
+  };
+
+  for (let b = 0; b < bayCount; b++) {
+    const t0 = b / bayCount;
+    const t1 = (b + 1) / bayCount;
+    const tMid = (t0 + t1) / 2;
+    const px = x0 + (x1 - x0) * t0;
+    const pz = z0 + (z1 - z0) * t0;
+    const bx = x0 + (x1 - x0) * tMid;
+    const bz = z0 + (z1 - z0) * tMid;
+
+    const pierW = isCurvedFacet ? 0.0 : Math.min(0.64, baySpan * 0.13);
+    const clearSpan = isCurvedFacet ? edgeLen + 0.04 : Math.max(0.6, baySpan - pierW);
+    const isDoorBay =
+      style.hasDoorOnFirstFloor && b === centerBayIdx && clearSpan > 1.8 && !isCurvedFacet;
+
+    if (!isCurvedFacet) {
+      appendBox(mPos, mNorm, mUv, px + nx * 0.05, yBase + H / 2, pz + nz * 0.05, pierW, H, wallT + 0.16, rotY);
+      appendBox(tPos, tNorm, tUv, px + nx * 0.11, yBase + 0.36, pz + nz * 0.11, pierW + 0.14, 0.50, wallT + 0.24, rotY);
+      if (floorCount === 2) {
+        appendBox(tPos, tNorm, tUv, px + nx * 0.11, yBase + upperSillY - 0.10, pz + nz * 0.11, pierW + 0.14, 0.24, wallT + 0.24, rotY);
+        appendBox(tPos, tNorm, tUv, px + nx * 0.11, yBase + upperWinTop - 0.08, pz + nz * 0.11, pierW + 0.14, 0.24, wallT + 0.24, rotY);
+      } else {
+        appendBox(tPos, tNorm, tUv, px + nx * 0.11, yBase + topWinTop - 0.06, pz + nz * 0.11, pierW + 0.14, 0.22, wallT + 0.24, rotY);
+      }
+      if (b === bayCount - 1) {
+        appendBox(mPos, mNorm, mUv, x1 + nx * 0.05, yBase + H / 2, z1 + nz * 0.05, pierW, H, wallT + 0.16, rotY);
+      }
+    } else {
+      appendBox(fPos, fNorm, fUv, px, yBase + H / 2, pz, 0.05, H - 0.1, wallT + 0.02, rotY);
+    }
+
+    // Lower Tier Window or Open Doorway
+    if (isDoorBay) {
+      const doorW = Math.min(2.55, clearSpan * 0.58);
+      const sideGlassW = (clearSpan - doorW) / 2;
+      const doorH = Math.min(3.25, lowerWinTop - 0.25);
+      appendBox(fPos, fNorm, fUv, bx, yBase + doorH + 0.05, bz, clearSpan, 0.09, 0.10, rotY);
+      appendBox(gPos, gNorm, gUv, bx, yBase + (doorH + lowerWinTop) / 2, bz, clearSpan, lowerWinTop - doorH, 0.04, rotY);
+      if (sideGlassW > 0.25) {
+        appendBox(gPos, gNorm, gUv, bx - dx * (doorW / 2 + sideGlassW / 2), yBase + lowerWinTop / 2, bz - dz * (doorW / 2 + sideGlassW / 2), sideGlassW, lowerWinTop - gfFloorY, 0.04, rotY);
+        appendBox(gPos, gNorm, gUv, bx + dx * (doorW / 2 + sideGlassW / 2), yBase + lowerWinTop / 2, bz + dz * (doorW / 2 + sideGlassW / 2), sideGlassW, lowerWinTop - gfFloorY, 0.04, rotY);
+      }
+      appendBox(fPos, fNorm, fUv, bx - dx * (doorW / 2), yBase + doorH / 2, bz - dz * (doorW / 2), 0.08, doorH, 0.14, rotY);
+      appendBox(fPos, fNorm, fUv, bx + dx * (doorW / 2), yBase + doorH / 2, bz + dz * (doorW / 2), 0.08, doorH, 0.14, rotY);
+    } else {
+      appendBox(mPos, mNorm, mUv, bx, yBase + gfFloorY / 2 + 0.03, bz, clearSpan, gfFloorY, wallT, rotY);
+      appendBox(gPos, gNorm, gUv, bx, yBase + (gfFloorY + lowerWinTop) / 2, bz, clearSpan, lowerWinTop - gfFloorY, 0.04, rotY);
+      if (!isCurvedFacet) {
+        for (const mf of [-0.22, 0.22]) {
+          appendBox(fPos, fNorm, fUv, bx + dx * clearSpan * mf, yBase + (gfFloorY + lowerWinTop) / 2, bz + dz * clearSpan * mf, 0.06, lowerWinTop - gfFloorY, 0.09, rotY);
+        }
+      }
+      appendBox(fPos, fNorm, fUv, bx, yBase + gfFloorY + (lowerWinTop - gfFloorY) * 0.65, bz, clearSpan, 0.06, 0.09, rotY);
+      if (floorCount === 2 && style.isArchedFirstFloor && clearSpan > 1.8 && !isCurvedFacet && style.hasDoorOnFirstFloor === false) {
+        appendSemiCircularArch(bx, bz, gfFloorY, lowerWinTop, clearSpan);
+      }
+    }
+
+    // Upper Tier Glazed Windows (only if floorCount === 2)
+    if (floorCount === 2) {
+      const upperWinH = upperWinTop - upperSillY;
+      appendBox(gPos, gNorm, gUv, bx, yBase + upperSillY + upperWinH / 2, bz, clearSpan, upperWinH, 0.04, rotY);
+      if (!isCurvedFacet) {
+        for (const mf of [-0.18, 0.18]) {
+          appendBox(fPos, fNorm, fUv, bx + dx * clearSpan * mf, yBase + upperSillY + upperWinH / 2, bz + dz * clearSpan * mf, 0.06, upperWinH, 0.09, rotY);
+        }
+      }
+      for (const hf of [0.35, 0.68]) {
+        appendBox(fPos, fNorm, fUv, bx, yBase + upperSillY + upperWinH * hf, bz, clearSpan, 0.06, 0.09, rotY);
+      }
+      if ((style.isArchedSecondFloor ?? style.isArchedFirstFloor) && clearSpan > 1.8 && !isCurvedFacet) {
+        appendSemiCircularArch(bx, bz, upperSillY, upperWinTop, clearSpan);
+      }
+    }
+  }
+}
+
 /**
- * Builds true hollow perforated architectural facades & walkable interiors for any Central Island unit:
- * - Exterior street/courtyard facades get masonry piers, plinths, fascia bands, semi-circular arch spandrels
- *   (on C2..C5 & D1 BIKANERVALA South/East) or modular curtain grids (on C1 & E1/E2), open 2.5m entrance doors,
- *   transparent dark-bronze glass panes, and top parapet cornices.
- * - Shared internal party walls render neatly once with wide open connecting walkthrough arches/doors.
+ * Builds true hollow perforated architectural facades & walkable interiors for Block A, B, C, D & E:
+ * - Front, Side & Back exterior elevations receive genuine 3D recessed dark glass panels, black steel mullions,
+ *   semi-circular classical arch spandrels, limestone pilasters, and open entrance portals.
+ * - Shared internal party walls render cleanly once without duplicate z-fighting faces.
  */
-export function buildCentralUnitHollowBundle(
+export function buildUnitHollowBundle(
   unit: CommercialUnit,
-  allCentralUnits: CommercialUnit[]
+  peerUnits: CommercialUnit[]
 ): UnitHollowBundle {
   const mPos: number[] = [];
   const mNorm: number[] = [];
@@ -124,265 +505,129 @@ export function buildCentralUnitHollowBundle(
   const tNorm: number[] = [];
   const tUv: number[] = [];
 
-  const poly = unit.polygon;
-  const area = signedArea(poly);
-  // In screen/XZ (x right, z down), area > 0 is clockwise -> outward normal is (dz, -dx); area < 0 -> (-dz, dx)
-  const ccwSign = area > 0 ? 1 : -1;
-  const H = unit.heightM;
-  const wallT = 0.28;
+  const isCentral = unit.block === "C" || unit.block === "D" || unit.block === "E";
+  const hasIntegratedCorridor = Boolean(!isCentral && unit.upperPolygon && unit.upperPolygon.length >= 3);
+  const gfHeight = hasIntegratedCorridor ? 4.34 : unit.heightM;
 
-  for (let i = 0; i < poly.length; i++) {
-    const [x0, z0] = poly[i];
-    const [x1, z1] = poly[(i + 1) % poly.length];
-    const edgeLen = Math.hypot(x1 - x0, z1 - z0);
-    if (edgeLen < 0.85) continue;
-
-    const midX = (x0 + x1) / 2;
-    const midZ = (z0 + z1) / 2;
-
-    // Outward unit normal in XZ
-    const dx = (x1 - x0) / edgeLen;
-    const dz = (z1 - z0) / edgeLen;
-    const nx = ccwSign * dz;
-    const nz = -ccwSign * dx;
-    const rotY = -Math.atan2(dz, dx); // local +X aligns strictly along edge direction (dx, dz)
-
-    // Check if this edge is shared internally with another Central Island unit
-    let sharedPartner: CommercialUnit | null = null;
-    for (const other of allCentralUnits) {
+  const findSharedPartner = (
+    midX: number,
+    midZ: number,
+    useUpper: boolean
+  ): CommercialUnit | null => {
+    for (const other of peerUnits) {
       if (other.id === unit.id) continue;
-      for (let j = 0; j < other.polygon.length; j++) {
-        const [ox0, oz0] = other.polygon[j];
-        const [ox1, oz1] = other.polygon[(j + 1) % other.polygon.length];
-        if (Math.hypot(ox1 - ox0, oz1 - oz0) < 0.85) continue;
+      const oPoly = useUpper && other.upperPolygon && other.upperPolygon.length >= 3 ? other.upperPolygon : other.polygon;
+      for (let j = 0; j < oPoly.length; j++) {
+        const [ox0, oz0] = oPoly[j];
+        const [ox1, oz1] = oPoly[(j + 1) % oPoly.length];
+        if (Math.hypot(ox1 - ox0, oz1 - oz0) < 0.14) continue;
         if (pointToSegDist(midX, midZ, ox0, oz0, ox1, oz1) < 0.35) {
-          sharedPartner = other;
-          break;
+          return other;
         }
       }
-      if (sharedPartner) break;
     }
+    return null;
+  };
 
-    if (sharedPartner) {
-      // Avoid duplicate geometry: only smaller unit id emits the shared party wall
-      if (unit.id > sharedPartner.id) continue;
+  // Pass 1: Ground Floor (or Full Building when no integrated corridor overhang)
+  {
+    const poly = unit.polygon;
+    const ccwSign = signedArea(poly) > 0 ? 1 : -1;
+    const openCentralConns = new Set([
+      "C5:D1", "D1:C5", "D1:E2", "E2:D1", "E1:E2", "E2:E1", "C2:C3", "C3:C2",
+    ]);
 
-      // Determine whether internal walkthrough opening should be carved into party wall
-      const openConnections = new Set([
-        "C5:D1",
-        "D1:C5",
-        "D1:E2",
-        "E2:D1",
-        "E1:E2",
-        "E2:E1",
-        "C2:C3",
-        "C3:C2",
-      ]);
-      const pairKey = `${unit.id}:${sharedPartner.id}`;
-      const hasPortal = openConnections.has(pairKey) && edgeLen > 3.6;
+    for (let i = 0; i < poly.length; i++) {
+      const [x0, z0] = poly[i];
+      const [x1, z1] = poly[(i + 1) % poly.length];
+      const edgeLen = Math.hypot(x1 - x0, z1 - z0);
+      if (edgeLen < 0.14) continue;
 
-      if (hasPortal) {
-        const portalW = Math.min(3.2, edgeLen * 0.42);
-        const sideW = (edgeLen - portalW) / 2;
-        const pH = 3.5;
-        // Left & right wing segments
-        appendBox(mPos, mNorm, mUv, midX - dx * (portalW / 2 + sideW / 2), H / 2, midZ - dz * (portalW / 2 + sideW / 2), sideW, H, 0.22, rotY);
-        appendBox(mPos, mNorm, mUv, midX + dx * (portalW / 2 + sideW / 2), H / 2, midZ + dz * (portalW / 2 + sideW / 2), sideW, H, 0.22, rotY);
-        // Header wall above doorway
-        appendBox(mPos, mNorm, mUv, midX, pH + (H - pH) / 2, midZ, portalW, H - pH, 0.22, rotY);
-      } else {
-        // Solid interior plaster partition wall (leaves rear 2.2m passage on E1/C2 if >10m? Keep clean divider with small back service pass)
-        appendBox(mPos, mNorm, mUv, midX, H / 2, midZ, edgeLen, H, 0.22, rotY);
+      const midX = (x0 + x1) / 2;
+      const midZ = (z0 + z1) / 2;
+      const dx = (x1 - x0) / edgeLen;
+      const dz = (z1 - z0) / edgeLen;
+      const nx = ccwSign * dz;
+      const nz = -ccwSign * dx;
+      const rotY = -Math.atan2(dz, dx);
+
+      const partner = findSharedPartner(midX, midZ, false);
+      if (partner) {
+        if (unit.id > partner.id) continue;
+        const hasPortal = openCentralConns.has(`${unit.id}:${partner.id}`) && edgeLen > 3.6;
+        appendSharedWallSection(mPos, mNorm, mUv, midX, midZ, dx, dz, edgeLen, rotY, 0, gfHeight, hasPortal);
+        continue;
       }
-      continue;
+
+      const nearPortal =
+        (unit.doorPortals ?? []).some((dp) => pointToSegDist(dp.mid[0], dp.mid[1], x0, z0, x1, z1) < 1.2) ||
+        (isCentral && edgeLen > 5.0 && (nz > 0.7 || (unit.id === "D1" && nx > 0.7))) ||
+        (hasIntegratedCorridor && unit.facadeEdge && nx * (unit.facadeEdge.normal?.[0] ?? 0) + nz * (unit.facadeEdge.normal?.[1] ?? 0) > 0.6);
+
+      const isArchedCentral =
+        (unit.block === "C" && unit.id !== "C1" && nz > 0.65) ||
+        (unit.id === "D1" && (nz > 0.65 || nx > 0.65));
+      const isWingFull = !isCentral && !hasIntegratedCorridor; // A1, B11 -> Full 2-tier glazed facade on all Front/Back/Side faces!
+
+      appendExteriorGlazedEdge(
+        mPos, mNorm, mUv, gPos, gNorm, gUv, fPos, fNorm, fUv, tPos, tNorm, tUv,
+        x0, z0, x1, z1, dx, dz, nx, nz, edgeLen, rotY,
+        {
+          yBase: 0,
+          floorHeight: gfHeight,
+          floorCount: hasIntegratedCorridor ? 1 : 2,
+          wallT: 0.28,
+          isArchedFirstFloor: isCentral ? isArchedCentral : isWingFull,
+          isArchedSecondFloor: isCentral ? isArchedCentral : isWingFull,
+          hasDoorOnFirstFloor: Boolean(nearPortal),
+          hasSlopedCanopy: unit.block === "E" && nz < -0.35 && edgeLen > 5.0,
+          isD1ThreeBay: unit.id === "D1" && (nz > 0.65 || nx > 0.65),
+        }
+      );
     }
+  }
 
-    // Check if this exterior edge has open double entrance portal nearby
-    const hasPortalOnEdge =
-      (unit.doorPortals ?? []).some((dp) => pointToSegDist(dp.mid[0], dp.mid[1], x0, z0, x1, z1) < 1.2) ||
-      (edgeLen > 5.0 && (nz > 0.7 || (unit.id === "D1" && nx > 0.7)));
+  // Pass 2: Block A & B Integrated Upper Stories (First Floor + Second Floor across BOTH Front & Back!)
+  if (hasIntegratedCorridor && unit.upperPolygon) {
+    const uPoly = unit.upperPolygon;
+    const ccwSign = signedArea(uPoly) > 0 ? 1 : -1;
+    const upperH = Math.max(4.5, unit.heightM - 4.34);
 
-    // Determine architectural bay style from FOR CONSTRUCTION CAD Elevations:
-    // - C2..C5 & D1 South (nz > 0.6) & D1 East (nx > 0.6): Triple/Single Arched Neo-Classical Bays!
-    // - C1 & E1 & E2: Rectangular grid-mullioned curtain storefronts!
-    const isArchedFace =
-      (unit.block === "C" && unit.id !== "C1" && nz > 0.65) ||
-      (unit.id === "D1" && (nz > 0.65 || nx > 0.65));
+    for (let i = 0; i < uPoly.length; i++) {
+      const [x0, z0] = uPoly[i];
+      const [x1, z1] = uPoly[(i + 1) % uPoly.length];
+      const edgeLen = Math.hypot(x1 - x0, z1 - z0);
+      if (edgeLen < 0.14) continue;
 
-    // Exact bay count: 3 grand arches on D1 South & East; ~5.4m per bay elsewhere
-    const bayCount =
-      unit.id === "D1" && (nz > 0.65 || nx > 0.65)
-        ? 3
-        : edgeLen < 3.6
-        ? 1
-        : Math.max(1, Math.round(edgeLen / 5.35));
-    const baySpan = edgeLen / bayCount;
-    const centerBayIdx = Math.floor(bayCount / 2);
+      const midX = (x0 + x1) / 2;
+      const midZ = (z0 + z1) / 2;
+      const dx = (x1 - x0) / edgeLen;
+      const dz = (z1 - z0) / edgeLen;
+      const nx = ccwSign * dz;
+      const nz = -ccwSign * dx;
+      const rotY = -Math.atan2(dz, dx);
 
-    // 1. Continuous Ground Plinth + Mid Signage Fascia Band + Top Cornice Parapet
-    const gfFloorY = 0.26;
-    const gfWinTop = 3.92;
-    const midBandH = 1.28; // 3'-4" / 3'-7¾" middle signage fascia
-    const ffSillY = gfWinTop + midBandH; // 5.20m
-    const ffWinTop = unit.block === "E" ? H - 1.55 : H - 1.75; // leave top signage parapet
-    const topBandH = Math.max(0.95, H - ffWinTop);
-
-    // Mid spandrel band across entire edge (supports signage boards cleanly)
-    appendBox(mPos, mNorm, mUv, midX, gfWinTop + midBandH / 2, midZ, edgeLen + 0.08, midBandH, wallT + 0.06, rotY);
-    // Top parapet cornice band across entire edge
-    appendBox(mPos, mNorm, mUv, midX, ffWinTop + topBandH / 2, midZ, edgeLen + 0.10, topBandH, wallT + 0.10, rotY);
-    // Molded projecting upper & middle cornice ledges
-    appendBox(tPos, tNorm, tUv, midX + nx * 0.14, H - 0.14, midZ + nz * 0.14, edgeLen + 0.28, 0.26, 0.28, rotY);
-    appendBox(tPos, tNorm, tUv, midX + nx * 0.10, ffSillY - 0.06, midZ + nz * 0.10, edgeLen + 0.22, 0.18, 0.22, rotY);
-
-    // BLOCK-E SECTION-A Sloped Cornice Gable Canopy along NW/Apex courtyard facade
-    if (unit.block === "E" && nz < -0.35 && edgeLen > 5.0) {
-      appendBox(tPos, tNorm, tUv, midX + nx * 0.55, H - 0.55, midZ + nz * 0.55, edgeLen * 0.92, 0.22, 1.15, rotY);
-    }
-
-    // 2. Subdivide edge into clean structural piers + glazed window / doorway bays!
-    for (let b = 0; b < bayCount; b++) {
-      const t0 = b / bayCount;
-      const t1 = (b + 1) / bayCount;
-      const tMid = (t0 + t1) / 2;
-      const px = x0 + (x1 - x0) * t0;
-      const pz = z0 + (z1 - z0) * t0;
-      const bx = x0 + (x1 - x0) * tMid;
-      const bz = z0 + (z1 - z0) * tMid;
-
-      const pierW = Math.min(0.66, baySpan * 0.13);
-      const clearSpan = Math.max(0.6, baySpan - pierW);
-      const isDoorBay = hasPortalOnEdge && b === centerBayIdx && clearSpan > 1.8;
-
-      // Start pier at t0 (plus final pier after last bay)
-      appendBox(mPos, mNorm, mUv, px + nx * 0.05, H / 2, pz + nz * 0.05, pierW, H, wallT + 0.16, rotY);
-      // Classical pilaster base & capital molding
-      appendBox(tPos, tNorm, tUv, px + nx * 0.11, 0.42, pz + nz * 0.11, pierW + 0.14, 0.55, wallT + 0.24, rotY);
-      appendBox(tPos, tNorm, tUv, px + nx * 0.11, ffSillY - 0.12, pz + nz * 0.11, pierW + 0.14, 0.26, wallT + 0.24, rotY);
-      appendBox(tPos, tNorm, tUv, px + nx * 0.11, ffWinTop - 0.08, pz + nz * 0.11, pierW + 0.14, 0.26, wallT + 0.24, rotY);
-
-      if (b === bayCount - 1) {
-        appendBox(mPos, mNorm, mUv, x1 + nx * 0.05, H / 2, z1 + nz * 0.05, pierW, H, wallT + 0.16, rotY);
+      const partner = findSharedPartner(midX, midZ, true);
+      if (partner) {
+        if (unit.id > partner.id) continue;
+        appendSharedWallSection(mPos, mNorm, mUv, midX, midZ, dx, dz, edgeLen, rotY, 4.34, upperH, false);
+        continue;
       }
 
-      // Ground Floor: either OPEN central double entrance doorway + sidelights, OR clean low curb + glass curtain
-      if (isDoorBay) {
-        const doorW = Math.min(2.55, clearSpan * 0.58);
-        const sideGlassW = (clearSpan - doorW) / 2;
-        const doorH = 3.25;
-        // Transom lintel & glass transom above open double doors
-        appendBox(fPos, fNorm, fUv, bx, doorH + 0.05, bz, clearSpan, 0.09, 0.10, rotY);
-        appendBox(gPos, gNorm, gUv, bx, (doorH + gfWinTop) / 2, bz, clearSpan, gfWinTop - doorH, 0.04, rotY);
-        // Sidelight glazing left/right of open doorway (doorway center itself stays 100% hollow open!)
-        if (sideGlassW > 0.25) {
-          appendBox(gPos, gNorm, gUv, bx - dx * (doorW / 2 + sideGlassW / 2), gfWinTop / 2, bz - dz * (doorW / 2 + sideGlassW / 2), sideGlassW, gfWinTop - gfFloorY, 0.04, rotY);
-          appendBox(gPos, gNorm, gUv, bx + dx * (doorW / 2 + sideGlassW / 2), gfWinTop / 2, bz + dz * (doorW / 2 + sideGlassW / 2), sideGlassW, gfWinTop - gfFloorY, 0.04, rotY);
+      // BOTH Front (Courtyard) and Back (NH-344 / East Drive-Thru) + Side end elevations get crisp Arched Glazed Bays!
+      appendExteriorGlazedEdge(
+        mPos, mNorm, mUv, gPos, gNorm, gUv, fPos, fNorm, fUv, tPos, tNorm, tUv,
+        x0, z0, x1, z1, dx, dz, nx, nz, edgeLen, rotY,
+        {
+          yBase: 4.34,
+          floorHeight: upperH,
+          floorCount: 2,
+          wallT: 0.28,
+          isArchedFirstFloor: true,
+          isArchedSecondFloor: true,
+          hasDoorOnFirstFloor: false,
         }
-        // Brushed dark-bronze vertical door jamb mullions framing the open portal
-        appendBox(fPos, fNorm, fUv, bx - dx * (doorW / 2), doorH / 2, bz - dz * (doorW / 2), 0.08, doorH, 0.14, rotY);
-        appendBox(fPos, fNorm, fUv, bx + dx * (doorW / 2), doorH / 2, bz + dz * (doorW / 2), 0.08, doorH, 0.14, rotY);
-      } else {
-        // Storefront Plinth Curb + Transparent Dark Curtain Glass + Steel Mullions
-        appendBox(mPos, mNorm, mUv, bx, gfFloorY / 2 + 0.04, bz, clearSpan, gfFloorY, wallT, rotY);
-        appendBox(gPos, gNorm, gUv, bx, (gfFloorY + gfWinTop) / 2, bz, clearSpan, gfWinTop - gfFloorY, 0.04, rotY);
-        // Crisp vertical mullions dividing storefront glass into 3 sleek panels
-        for (const mf of [-0.25, 0.25]) {
-          appendBox(fPos, fNorm, fUv, bx + dx * clearSpan * mf, (gfFloorY + gfWinTop) / 2, bz + dz * clearSpan * mf, 0.06, gfWinTop - gfFloorY, 0.09, rotY);
-        }
-        appendBox(fPos, fNorm, fUv, bx, gfFloorY + 2.85, bz, clearSpan, 0.06, 0.09, rotY);
-      }
-
-      // First Floor Glazed Window + Black Grid Mullions + Classical Arch Spandrels on C2..C5 & D1!
-      const ffWinH = ffWinTop - ffSillY;
-      appendBox(gPos, gNorm, gUv, bx, ffSillY + ffWinH / 2, bz, clearSpan, ffWinH, 0.04, rotY);
-      // Black steel window mullions (2 vertical + 2 horizontal bars)
-      for (const mf of [-0.18, 0.18]) {
-        appendBox(fPos, fNorm, fUv, bx + dx * clearSpan * mf, ffSillY + ffWinH / 2, bz + dz * clearSpan * mf, 0.06, ffWinH, 0.09, rotY);
-      }
-      for (const hf of [0.35, 0.68]) {
-        appendBox(fPos, fNorm, fUv, bx, ffSillY + ffWinH * hf, bz, clearSpan, 0.06, 0.09, rotY);
-      }
-
-      if (isArchedFace && clearSpan > 1.8) {
-        // Smooth 14-segment curved semi-circular Roman arch masonry spandrel & arch rim mullion!
-        const archR = clearSpan * 0.49;
-        const archDrop = Math.min(ffWinH * 0.42, archR * 0.62);
-        const springY = ffWinTop - archDrop;
-        const nSeg = 14;
-        const hd = (wallT + 0.05) * 0.5;
-        const cr = Math.cos(rotY);
-        const sr = Math.sin(rotY);
-        const toW = (lx: number, ly: number, lz: number): [number, number, number] => [
-          bx + lx * cr + lz * sr,
-          ly,
-          bz - lx * sr + lz * cr,
-        ];
-        const pushTriW = (
-          pA: [number, number, number],
-          pB: [number, number, number],
-          pC: [number, number, number],
-          nn: [number, number, number]
-        ) => {
-          mPos.push(...pA, ...pB, ...pC);
-          mNorm.push(...nn, ...nn, ...nn);
-          mUv.push(0, 0, 1, 0, 0.5, 1);
-        };
-
-        for (let s = 0; s < nSeg; s++) {
-          const a0 = (s / nSeg) * Math.PI;
-          const a1 = ((s + 1) / nSeg) * Math.PI;
-          const lx0 = -Math.cos(a0) * (clearSpan * 0.5);
-          const lx1 = -Math.cos(a1) * (clearSpan * 0.5);
-          const ay0 = springY + Math.sin(a0) * archDrop;
-          const ay1 = springY + Math.sin(a1) * archDrop;
-
-          // Front & back curved spandrel fascia panels (between arch curve and ffWinTop)
-          for (const zSide of [-hd, hd]) {
-            const nn: [number, number, number] = [
-              Math.sin(rotY) * (zSide > 0 ? 1 : -1),
-              0,
-              Math.cos(rotY) * (zSide > 0 ? 1 : -1),
-            ];
-            const b0 = toW(lx0, ay0, zSide);
-            const b1 = toW(lx1, ay1, zSide);
-            const t1w = toW(lx1, ffWinTop + 0.02, zSide);
-            const t0w = toW(lx0, ffWinTop + 0.02, zSide);
-            if (zSide > 0) {
-              pushTriW(b0, b1, t1w, nn);
-              pushTriW(b0, t1w, t0w, nn);
-            } else {
-              pushTriW(b1, b0, t0w, nn);
-              pushTriW(b1, t0w, t1w, nn);
-            }
-          }
-          // Underside soffit of arch intrados connecting front (-hd) to back (+hd)
-          const uN: [number, number, number] = [0, -1, 0];
-          const f0 = toW(lx0, ay0, hd);
-          const f1 = toW(lx1, ay1, hd);
-          const r1 = toW(lx1, ay1, -hd);
-          const r0 = toW(lx0, ay0, -hd);
-          pushTriW(f0, r0, r1, uN);
-          pushTriW(f0, r1, f1, uN);
-
-          // Black steel arched rim mullion hugging curve
-          const segMidX = (lx0 + lx1) * 0.5;
-          const segMidY = (ay0 + ay1) * 0.5;
-          appendBox(
-            fPos,
-            fNorm,
-            fUv,
-            bx + dx * segMidX,
-            segMidY,
-            bz + dz * segMidX,
-            Math.hypot(lx1 - lx0, ay1 - ay0) * 0.92,
-            0.08,
-            0.09,
-            rotY
-          );
-        }
-        // Sculpted projecting limestone keystone ornament at arch crown
-        appendBox(tPos, tNorm, tUv, bx + nx * 0.14, ffWinTop - 0.12, bz + nz * 0.14, 0.28, 0.36, 0.16, rotY);
-      }
+      );
     }
   }
 
@@ -393,3 +638,6 @@ export function buildCentralUnitHollowBundle(
     signTrimGeo: makeBuf(tPos, tNorm, tUv),
   };
 }
+
+// Keep backward-compatible named export
+export const buildCentralUnitHollowBundle = buildUnitHollowBundle;

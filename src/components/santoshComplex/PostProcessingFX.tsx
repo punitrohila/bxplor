@@ -66,11 +66,18 @@ export function PostProcessingFX({ timeOfDay, mode }: Props) {
     gtaoPass.blendIntensity = timeOfDay === "daylight" ? 0.58 : 0.72;
   }, [gtaoPass, mode, timeOfDay]);
 
-  // High HDR threshold so only illuminated lamps/signs/headlights bloom — NEVER cream walls or sky!
+  // High HDR threshold so only illuminated lamps/signs/windows/screens bloom cleanly!
   useEffect(() => {
     bloomPass.enabled = timeOfDay !== "daylight";
-    bloomPass.strength = timeOfDay === "twilight" ? 0.30 : timeOfDay === "golden" ? 0.16 : 0.0;
-    bloomPass.threshold = timeOfDay === "daylight" ? 3.5 : 1.75;
+    bloomPass.strength =
+      timeOfDay === "night"
+        ? 0.42
+        : timeOfDay === "twilight"
+        ? 0.30
+        : timeOfDay === "golden"
+        ? 0.16
+        : 0.0;
+    bloomPass.threshold = timeOfDay === "night" ? 1.15 : timeOfDay === "daylight" ? 3.5 : 1.75;
   }, [bloomPass, timeOfDay]);
 
   // Handle viewport resize cleanly

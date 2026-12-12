@@ -62,12 +62,34 @@ interface Props {
   onChapterChange: (chapterIdx: number) => void;
   telemetryRef: React.MutableRefObject<CameraTelemetry>;
   onPointerLockChange?: (locked: boolean) => void;
+  dragMoveMode?: "rotate" | "pan";
+  onRequestOrbitMode?: () => void;
+  tourPlaying?: boolean;
+  tourNonce?: number;
+  onTourProgress?: (elapsedSec: number, caption: string, finished: boolean) => void;
+  zoomCommand?: { dir: -1 | 1; nonce: number } | null;
+}
+
+const TOUR_DURATION_SEC = 20.0;
+
+const TOUR_CAPTION_STOPS: { start: number; end: number; caption: string }[] = [
+  { start: 0, end: 3.8, caption: "Aerial Approach — NH-344 Highway & Santosh Complex Overview" },
+  { start: 3.8, end: 7.8, caption: "Gliding To Center — Descending Between Block A & Block B Wings" },
+  { start: 7.8, end: 12.6, caption: "Street Level Promenade — Curved C1 Tim Hortons & Arched Bays" },
+  { start: 12.6, end: 16.4, caption: "Central Flagship — Bikanervala GF & The BBQ Company Above" },
+  { start: 16.4, end: 20.1, caption: "Rising Panorama — Block B11 Devyani Wing & Wide Finale" },
+];
+
+export function getTourCaptionAt(elapsedSec: number): string {
+  const found = TOUR_CAPTION_STOPS.find((s) => elapsedSec >= s.start && elapsedSec < s.end);
+  return found ? found.caption : TOUR_CAPTION_STOPS[TOUR_CAPTION_STOPS.length - 1].caption;
 }
 
 /**
- * 4-Mode Zero-Lag Architectural Camera Rig:
+ * 5-Mode Zero-Lag Architectural Camera Rig:
  * - cinematic: 6-Chapter Choreographed Director's Cut using Catmull-Rom splines
- * - orbit: Smooth damped OrbitControls + click-to-focus fly transitions
+ * - tour: 20-Second Guided Aerial -> Street -> Rising Panorama Tour + bottom captions
+ * - orbit: Smooth damped OrbitControls + Drag-Move Pan + Arrow Keys + Zoom-to-Cursor
  * - walk: First-Person Street Walkthrough (WASD/Arrows + Shift + Q/E + PointerLock)
  * - topdown: Orthographic-style top-down CAD blueprint alignment view
  */
@@ -81,6 +103,12 @@ export function CinematicCameraRig({
   onChapterChange,
   telemetryRef,
   onPointerLockChange,
+  dragMoveMode = "rotate",
+  onRequestOrbitMode,
+  tourPlaying = true,
+  tourNonce = 0,
+  onTourProgress,
+  zoomCommand,
 }: Props) {
   const { camera, gl } = useThree();
   const orbitRef = useRef<OrbitControlsImpl>(null);
@@ -202,9 +230,47 @@ export function CinematicCameraRig({
     ];
   }, [data.landmarks]);
 
-  // Film playback state in refs (zero per-frame React setState!)
+  // Tour 20s curve (High Aerial -> Center Descend -> Street Promenade -> Wide Rising Finale)
+  const tourCurves = useMemo(() => {
+    const lm = data.landmarks;
+    const pos = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(-48, 52, 86),
+        new THREE.Vector3(-24, 34, 48),
+        new THREE.Vector3(-34, 9.2, 34),
+        new THREE.Vector3(-19, 4.2, 35.5),
+        new THREE.Vector3(lm.centralSouth[0] + 8, 4.4, 36.5),
+        new THREE.Vector3(lm.b11Anchor[0] - 18, 14, 42),
+        new THREE.Vector3(64, 54, 74),
+      ],
+      false,
+      "catmullrom",
+      0.5
+    );
+    const look = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(lm.centralIsland[0], 4, lm.centralIsland[1] - 4),
+        new THREE.Vector3(lm.centralIsland[0] - 8, 5, lm.centralIsland[1]),
+        new THREE.Vector3(lm.centralIsland[0] - 12, 4.2, lm.centralIsland[1] + 4),
+        new THREE.Vector3(lm.centralSouth[0] - 2, 5.4, lm.centralSouth[1]),
+        new THREE.Vector3(lm.centralSouth[0] + 8, 6.4, lm.centralSouth[1] - 2),
+        new THREE.Vector3(lm.b11Anchor[0], 6, lm.b11Anchor[1]),
+        new THREE.Vector3(0, 3, -6),
+      ],
+      false,
+      "catmullrom",
+      0.5
+    );
+    return { pos, look };
+  }, [data.landmarks]);
+
+  // Film & Tour playback state in refs (zero per-frame React setState!)
   const filmChapterRef = useRef(0);
   const filmElapsedRef = useRef(0);
+  const tourElapsedRef = useRef(0);
+  const tourDoneSentRef = useRef(false);
+  const lastTourNotifyRef = useRef(-1);
+  const lastTourCaptionRef = useRef("");
   const smoothLookRef = useRef(new THREE.Vector3(0, 5, 0));
 
   // Pre-allocated scratch vectors
@@ -212,6 +278,18 @@ export function CinematicCameraRig({
   const tempLook = useMemo(() => new THREE.Vector3(), []);
   const tempDir = useMemo(() => new THREE.Vector3(), []);
   const tempRight = useMemo(() => new THREE.Vector3(), []);
+  const tempPanDelta = useMemo(() => new THREE.Vector3(), []);
+
+  // Respond to Tour start / restart trigger
+  useEffect(() => {
+    tourElapsedRef.current = 0;
+    tourDoneSentRef.current = false;
+    lastTourNotifyRef.current = -1;
+    lastTourCaptionRef.current = TOUR_CAPTION_STOPS[0].caption;
+    if (mode === "tour") {
+      onTourProgress?.(0, TOUR_CAPTION_STOPS[0].caption, false);
+    }
+  }, [tourNonce, mode, onTourProgress]);
 
   // Respond to manual chapter click
   useEffect(() => {
@@ -254,17 +332,51 @@ export function CinematicCameraRig({
       if (document.pointerLockElement) {
         document.exitPointerLock();
       }
+      if (!flyState.current.active && orbitRef.current) {
+        orbitRef.current.target.copy(smoothLookRef.current);
+        orbitRef.current.update();
+      }
     }
   }, [mode, camera, data.landmarks]);
 
-  // Keyboard & Safe Mouse-Drag / Optional Guarded PointerLock for Street Walkthrough (0 console errors!)
+  // Respond to manual + / - Zoom button command
   useEffect(() => {
+    if (!zoomCommand || (mode !== "orbit" && mode !== "topdown")) return;
+    if (!orbitRef.current) return;
+    const target = orbitRef.current.target;
+    const offset = camera.position.clone().sub(target);
+    const factor = zoomCommand.dir < 0 ? 0.78 : 1.28;
+    const newDist = THREE.MathUtils.clamp(offset.length() * factor, 3.5, 240);
+    offset.normalize().multiplyScalar(newDist);
+    flyState.current.destTarget.copy(target);
+    flyState.current.destPos.copy(target).add(offset);
+    flyState.current.active = true;
+  }, [zoomCommand, mode, camera]);
+
+  // Keyboard & Auto-Interrupt for Interactive Camera Navigation (0 console errors!)
+  useEffect(() => {
+    const navCodes = new Set([
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowDown",
+      "KeyW",
+      "KeyA",
+      "KeyS",
+      "KeyD",
+    ]);
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement
       ) {
         return;
+      }
+      if (navCodes.has(e.code)) {
+        if (e.code.startsWith("Arrow")) e.preventDefault();
+        if (mode === "cinematic") {
+          onRequestOrbitMode?.();
+        }
       }
       keysRef.current[e.code] = true;
     };
@@ -277,7 +389,40 @@ export function CinematicCameraRig({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, []);
+  }, [mode, onRequestOrbitMode]);
+
+  // Seamlessly hand over from Cinematic Film into Free Orbit on first canvas drag or two-finger zoom
+  useEffect(() => {
+    if (mode !== "cinematic") return;
+    const dom = gl.domElement;
+    let downPos: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!downPos) return;
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) {
+        downPos = null;
+        onRequestOrbitMode?.();
+      }
+    };
+    const onUp = () => {
+      downPos = null;
+    };
+    const onWheel = () => {
+      onRequestOrbitMode?.();
+    };
+    dom.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    dom.addEventListener("wheel", onWheel, { passive: true });
+    return () => {
+      dom.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      dom.removeEventListener("wheel", onWheel);
+    };
+  }, [mode, gl, onRequestOrbitMode]);
 
   useEffect(() => {
     if (mode !== "walk") {
@@ -372,7 +517,60 @@ export function CinematicCameraRig({
       camera.position.lerp(tempPos, alpha);
       smoothLookRef.current.lerp(tempLook, alpha);
       camera.lookAt(smoothLookRef.current);
+    } else if (mode === "tour") {
+      if (tourPlaying && tourElapsedRef.current < TOUR_DURATION_SEC) {
+        tourElapsedRef.current = Math.min(TOUR_DURATION_SEC, tourElapsedRef.current + dt);
+      }
+      const rawU = THREE.MathUtils.clamp(tourElapsedRef.current / TOUR_DURATION_SEC, 0, 1);
+      const gentleU = THREE.MathUtils.lerp(rawU, rawU * rawU * (3 - 2 * rawU), 0.35);
+      tourCurves.pos.getPointAt(gentleU, tempPos);
+      tourCurves.look.getPointAt(gentleU, tempLook);
+
+      const alpha = 1 - Math.exp(-3.4 * dt);
+      camera.position.lerp(tempPos, alpha);
+      smoothLookRef.current.lerp(tempLook, alpha);
+      camera.lookAt(smoothLookRef.current);
+
+      const cap = getTourCaptionAt(tourElapsedRef.current);
+      const finished = tourElapsedRef.current >= TOUR_DURATION_SEC;
+      if (
+        cap !== lastTourCaptionRef.current ||
+        Math.abs(tourElapsedRef.current - lastTourNotifyRef.current) >= 0.25 ||
+        (finished && !tourDoneSentRef.current)
+      ) {
+        lastTourCaptionRef.current = cap;
+        lastTourNotifyRef.current = tourElapsedRef.current;
+        if (finished) tourDoneSentRef.current = true;
+        onTourProgress?.(tourElapsedRef.current, cap, finished);
+      }
     } else if (mode === "orbit" || mode === "topdown") {
+      // Smooth Left/Right/Up/Down Arrow & WASD panning across horizontal XZ plane!
+      const keys = keysRef.current;
+      const panLR = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+      const panFB = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
+      if ((panLR !== 0 || panFB !== 0) && orbitRef.current) {
+        flyState.current.active = false;
+        const speed = THREE.MathUtils.clamp(camera.position.y * 0.9, 16, 65);
+        camera.getWorldDirection(tempDir);
+        tempDir.y = 0;
+        if (tempDir.lengthSq() < 0.0001) tempDir.set(0, 0, -1);
+        else tempDir.normalize();
+        tempRight.crossVectors(tempDir, camera.up).normalize();
+
+        tempPanDelta
+          .set(0, 0, 0)
+          .addScaledVector(tempRight, panLR * speed * dt)
+          .addScaledVector(tempDir, panFB * speed * dt);
+
+        camera.position.add(tempPanDelta);
+        orbitRef.current.target.add(tempPanDelta);
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -145, 145);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -125, 125);
+        orbitRef.current.target.x = THREE.MathUtils.clamp(orbitRef.current.target.x, -110, 110);
+        orbitRef.current.target.z = THREE.MathUtils.clamp(orbitRef.current.target.z, -95, 95);
+        orbitRef.current.update();
+      }
+
       if (flyState.current.active && orbitRef.current) {
         const alpha = 1 - Math.exp(-5.5 * dt);
         camera.position.lerp(flyState.current.destPos, alpha);
@@ -429,9 +627,22 @@ export function CinematicCameraRig({
           makeDefault
           enableDamping
           dampingFactor={0.07}
+          screenSpacePanning={false}
+          zoomToCursor
+          panSpeed={1.15}
+          zoomSpeed={1.15}
           maxPolarAngle={mode === "topdown" ? 0.14 : Math.PI * 0.482}
           minDistance={2.5}
           maxDistance={260}
+          mouseButtons={{
+            LEFT: dragMoveMode === "pan" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
+            MIDDLE: THREE.MOUSE.DOLLY,
+            RIGHT: dragMoveMode === "pan" ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN,
+          }}
+          touches={{
+            ONE: dragMoveMode === "pan" ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE,
+            TWO: THREE.TOUCH.DOLLY_PAN,
+          }}
           onStart={() => {
             flyState.current.active = false;
           }}

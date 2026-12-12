@@ -9,6 +9,7 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import {
   ArrowLeft,
   Building2,
+  CalendarCheck,
   Camera,
   Car,
   Compass,
@@ -16,18 +17,26 @@ import {
   Eye,
   Film,
   Footprints,
+  Hand,
   Layers,
   Map as MapIcon,
   Moon,
+  MoonStar,
+  Navigation,
   Orbit,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
   Sun,
   Sunset,
+  Tag,
+  Video,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import masterplanRaw from "@/data/santosh-complex-masterplan.json";
 import { SiteAndRoads } from "./SiteAndRoads";
@@ -35,6 +44,14 @@ import { ComplexArchitecture } from "./ComplexArchitecture";
 import { InteriorAndStructure } from "./InteriorAndStructure";
 import { LivingTrafficAndCars } from "./LivingTrafficAndCars";
 import { CINEMATIC_CHAPTERS, CinematicCameraRig } from "./CinematicCameraRig";
+import { NightAtmosphereAndLights } from "./NightAtmosphereAndLights";
+import {
+  FloatingPriceTags,
+  STARTER_LISTINGS,
+  matchAddressToUnit,
+  parsePriceToCr,
+  parseShortList,
+} from "./RealEstateListingsOverlay";
 import { PostProcessingFX } from "./PostProcessingFX";
 import { Minimap2D } from "./Minimap2D";
 import {
@@ -52,6 +69,7 @@ import type {
   CommercialUnit,
   InteriorViewMode,
   MasterplanData,
+  RealEstateListing,
   TimeOfDayPreset,
   ZonePresetId,
 } from "./types";
@@ -108,6 +126,18 @@ const LIGHTING_PRESETS: Record<
     hemiGround: "#0e1526",
     hemiIntensity: 0.4,
     envIntensity: 0.34,
+  },
+  night: {
+    label: "Night",
+    sky: "#050a18",
+    fog: "#071022",
+    sunPos: [-90, 48, 82],
+    sunColor: "#5376bd",
+    sunIntensity: 0.34,
+    hemiSky: "#1a2b52",
+    hemiGround: "#080c18",
+    hemiIntensity: 0.28,
+    envIntensity: 0.22,
   },
 };
 
@@ -194,14 +224,105 @@ function BuildWaveDriver({
   return null;
 }
 
+function SmoothNightLightRig({
+  timeOfDay,
+  nightMixRef,
+  preset,
+}: {
+  timeOfDay: TimeOfDayPreset;
+  nightMixRef: React.MutableRefObject<number>;
+  preset: (typeof LIGHTING_PRESETS)[TimeOfDayPreset];
+}) {
+  const hemiRef = useRef<THREE.HemisphereLight>(null);
+  const sunRef = useRef<THREE.DirectionalLight>(null);
+  const cDaySun = useMemo(() => new THREE.Color("#ffd09b"), []);
+  const cPinkSun = useMemo(() => new THREE.Color("#f472b6"), []);
+  const cNightSun = useMemo(() => new THREE.Color("#5376bd"), []);
+
+  useFrame(() => {
+    if (!hemiRef.current || !sunRef.current) return;
+    if (timeOfDay === "night" || nightMixRef.current > 0.01) {
+      const p = THREE.MathUtils.clamp(nightMixRef.current, 0, 1);
+      // Match 3.0s sky transition: bright day/dusk -> pink dusk glow -> deep calm moonlight
+      if (p < 0.45) {
+        sunRef.current.color.lerpColors(cDaySun, cPinkSun, p / 0.45);
+      } else {
+        sunRef.current.color.lerpColors(cPinkSun, cNightSun, (p - 0.45) / 0.55);
+      }
+      sunRef.current.intensity = THREE.MathUtils.lerp(1.9, 0.34, p);
+      hemiRef.current.intensity = THREE.MathUtils.lerp(0.56, 0.28, p);
+    } else {
+      sunRef.current.color.set(preset.sunColor);
+      sunRef.current.intensity = preset.sunIntensity;
+      hemiRef.current.intensity = preset.hemiIntensity;
+    }
+  });
+
+  return (
+    <>
+      <hemisphereLight
+        ref={hemiRef}
+        args={[preset.hemiSky, preset.hemiGround, preset.hemiIntensity]}
+      />
+      <directionalLight
+        ref={sunRef}
+        position={preset.sunPos}
+        intensity={preset.sunIntensity}
+        color={preset.sunColor}
+        castShadow
+        shadow-mapSize={[4096, 4096]}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.04}
+        shadow-camera-left={-85}
+        shadow-camera-right={85}
+        shadow-camera-top={85}
+        shadow-camera-bottom={-85}
+        shadow-camera-near={10}
+        shadow-camera-far={340}
+      />
+    </>
+  );
+}
+
 export function SantoshComplexStudio() {
   const [mode, setMode] = useState<CameraMode>("cinematic");
+  const [dragMoveMode, setDragMoveMode] = useState<"rotate" | "pan">("rotate");
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDayPreset>("golden");
+  const nightMixRef = useRef<number>(0);
+
   const [interiorViewMode, setInteriorViewMode] = useState<InteriorViewMode>("exterior");
   const [filmPlaying, setFilmPlaying] = useState(true);
   const [activeChapter, setActiveChapter] = useState(0);
   const [chapterJumpNonce, setChapterJumpNonce] = useState(0);
   const [pointerLocked, setPointerLocked] = useState(false);
+
+  // 20s Guided Tour & WebM Video Recording State
+  const [tourPlaying, setTourPlaying] = useState(true);
+  const [tourNonce, setTourNonce] = useState(0);
+  const [tourCaption, setTourCaption] = useState(
+    "Aerial Approach — NH-344 Highway & Santosh Complex Overview"
+  );
+  const [tourElapsedSec, setTourElapsedSec] = useState(0);
+  const [tourFinished, setTourFinished] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+
+  // Programmatic + / - Zoom Trigger
+  const [zoomCommand, setZoomCommand] = useState<{ dir: -1 | 1; nonce: number } | null>(null);
+
+  // Real Estate Team Mode (Starter 5 Listings, Custom Paste/Add, Filter, Yellow Highlight & Book Tour)
+  const [listingsEnabled, setListingsEnabled] = useState(true);
+  const [listingsDrawerOpen, setListingsDrawerOpen] = useState(false);
+  const [listings, setListings] = useState<RealEstateListing[]>(STARTER_LISTINGS);
+  const [maxPriceCr, setMaxPriceCr] = useState<number>(4.0);
+  const [selectedListing, setSelectedListing] = useState<RealEstateListing | null>(null);
+  const [tourBookedIds, setTourBookedIds] = useState<Record<string, boolean>>({});
+  const [newAddress, setNewAddress] = useState("");
+  const [newPrice, setNewPrice] = useState("₹2.20 Cr");
+  const [newBeds, setNewBeds] = useState("2 Floors");
+  const [newNote, setNewNote] = useState("");
+  const [bulkPaste, setBulkPaste] = useState("");
 
   const [showBuildings, setShowBuildings] = useState(true);
   const [showVehicles, setShowVehicles] = useState(true);
@@ -407,6 +528,171 @@ export function SantoshComplexStudio() {
     });
   }, [searchQuery, blockFilter]);
 
+  const filteredListings = useMemo(() => {
+    if (!listingsEnabled) return [];
+    return listings.filter((l) => l.priceCr <= maxPriceCr);
+  }, [listings, maxPriceCr, listingsEnabled]);
+
+  const highlightedListingUnits = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of filteredListings) {
+      if (l.matchedUnitId) s.add(l.matchedUnitId);
+    }
+    return s;
+  }, [filteredListings]);
+
+  const stopRecording = useCallback(() => {
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") {
+      mr.stop();
+    }
+    mediaRecorderRef.current = null;
+    setIsRecording(false);
+  }, []);
+
+  const startRecording = useCallback(() => {
+    const canvas = glCanvasRef.current;
+    if (!canvas) return;
+    if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+      setExportStatus("Video recording unavailable in this browser");
+      setTimeout(() => setExportStatus(null), 2600);
+      return;
+    }
+    const candidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    const mimeType = candidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
+    try {
+      const stream = canvas.captureStream(30);
+      const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recordChunksRef.current = [];
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordChunksRef.current.push(ev.data);
+      };
+      mr.onstop = () => {
+        const blob = new Blob(recordChunksRef.current, { type: mimeType || "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "santosh-complex-20s-tour.webm";
+        a.click();
+        URL.revokeObjectURL(url);
+        setExportStatus("Tour video (.webm) saved");
+        setTimeout(() => setExportStatus(null), 2600);
+      };
+      mr.start(400);
+      mediaRecorderRef.current = mr;
+      setIsRecording(true);
+      if (mode !== "tour") {
+        setSelectedUnit(null);
+        setSelectedListing(null);
+        setMode("tour");
+        setTourPlaying(true);
+        setTourFinished(false);
+        setTourNonce((n) => n + 1);
+      }
+      setExportStatus("Recording 20s Tour...");
+    } catch {
+      setExportStatus("Could not start video recorder");
+      setTimeout(() => setExportStatus(null), 2400);
+    }
+  }, [mode]);
+
+  const handleToggleRecord = useCallback(() => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  }, [isRecording, startRecording, stopRecording]);
+
+  const handleStartTour = useCallback(() => {
+    setSelectedUnit(null);
+    setSelectedListing(null);
+    setMode("tour");
+    setTourPlaying(true);
+    setTourFinished(false);
+    setTourNonce((n) => n + 1);
+  }, []);
+
+  const handleTourProgress = useCallback(
+    (elapsedSec: number, caption: string, finished: boolean) => {
+      setTourElapsedSec(elapsedSec);
+      setTourCaption(caption);
+      setTourFinished(finished);
+      if (finished && mediaRecorderRef.current) {
+        stopRecording();
+      }
+    },
+    [stopRecording]
+  );
+
+  const handleSelectListing = useCallback(
+    (listing: RealEstateListing) => {
+      setSelectedListing(listing);
+      if (listing.matchedUnitId) {
+        const matched = masterplan.units.find((u) => u.id === listing.matchedUnitId);
+        if (matched) {
+          flyToUnit(matched, false);
+          return;
+        }
+      }
+      if (mode === "cinematic" || mode === "topdown" || mode === "tour") {
+        setMode("orbit");
+      }
+    },
+    [flyToUnit, mode]
+  );
+
+  const handleAddSingleListing = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!newAddress.trim()) return;
+      const { priceCr, priceLabel } = parsePriceToCr(newPrice);
+      const created: RealEstateListing = {
+        id: `lst-${Date.now()}`,
+        address: newAddress.trim(),
+        matchedUnitId: matchAddressToUnit(newAddress, masterplan.units),
+        priceCr,
+        priceLabel,
+        beds: newBeds.trim() || "2 Floors",
+        note: newNote.trim() || "Prime Santosh Complex commercial outlet",
+      };
+      setListingsEnabled(true);
+      setListings((prev) => [created, ...prev]);
+      if (priceCr > maxPriceCr) setMaxPriceCr(Math.ceil(priceCr * 2) / 2);
+      setNewAddress("");
+      setNewNote("");
+      handleSelectListing(created);
+    },
+    [newAddress, newPrice, newBeds, newNote, maxPriceCr, handleSelectListing]
+  );
+
+  const handleParseBulkListings = useCallback(() => {
+    if (!bulkPaste.trim()) return;
+    const parsed = parseShortList(bulkPaste, masterplan.units);
+    if (parsed.length === 0) return;
+    setListingsEnabled(true);
+    setListings(parsed);
+    const maxFound = Math.max(...parsed.map((p) => p.priceCr), 4.0);
+    setMaxPriceCr(Math.ceil(maxFound * 2) / 2);
+    setBulkPaste("");
+    setExportStatus(`Loaded ${parsed.length} listings on 3D map`);
+    setTimeout(() => setExportStatus(null), 2400);
+  }, [bulkPaste]);
+
+  const handleRequestOrbitMode = useCallback(() => {
+    setMode((prev) => (prev === "cinematic" ? "orbit" : prev));
+  }, []);
+
+  const triggerZoom = useCallback(
+    (dir: -1 | 1) => {
+      if (mode === "cinematic" || mode === "tour") {
+        setMode("orbit");
+      }
+      setZoomCommand({ dir, nonce: Date.now() + Math.random() });
+    },
+    [mode]
+  );
+
   const handleExportGLB = useCallback(() => {
     if (!sceneGroupRef.current) return;
     setExportStatus("Exporting .GLB...");
@@ -502,22 +788,7 @@ export function SantoshComplexStudio() {
           />
         </Environment>
 
-        <hemisphereLight args={[light.hemiSky, light.hemiGround, light.hemiIntensity]} />
-        <directionalLight
-          position={light.sunPos}
-          intensity={light.sunIntensity}
-          color={light.sunColor}
-          castShadow
-          shadow-mapSize={[4096, 4096]}
-          shadow-bias={-0.0003}
-          shadow-normalBias={0.04}
-          shadow-camera-left={-85}
-          shadow-camera-right={85}
-          shadow-camera-top={85}
-          shadow-camera-bottom={-85}
-          shadow-camera-near={10}
-          shadow-camera-far={340}
-        />
+        <SmoothNightLightRig timeOfDay={timeOfDay} nightMixRef={nightMixRef} preset={light} />
 
         <group ref={sceneGroupRef}>
           <SiteAndRoads
@@ -527,11 +798,21 @@ export function SantoshComplexStudio() {
             buildClockRef={buildClockRef}
             buildSchedule={buildSchedule}
           />
+          <NightAtmosphereAndLights
+            data={masterplan}
+            timeOfDay={timeOfDay}
+            nightMixRef={nightMixRef}
+            buildClockRef={buildClockRef}
+            buildSchedule={buildSchedule}
+          />
           <ComplexArchitecture
             data={masterplan}
             selectedId={selectedUnit?.id ?? null}
             hoveredId={hoveredId}
-            onSelectUnit={(u) => flyToUnit(u, false)}
+            onSelectUnit={(u) => {
+              setSelectedListing(null);
+              flyToUnit(u, false);
+            }}
             onHoverUnit={setHoveredId}
             showBuildings={showBuildings}
             showLabels={showLabels && buildHud.phase !== "roads" && buildHud.phase !== "buildings"}
@@ -539,6 +820,8 @@ export function SantoshComplexStudio() {
             timeOfDay={timeOfDay}
             buildClockRef={buildClockRef}
             buildSchedule={buildSchedule}
+            highlightedUnitIds={highlightedListingUnits}
+            nightMixRef={nightMixRef}
           />
           <InteriorAndStructure
             data={masterplan}
@@ -556,6 +839,14 @@ export function SantoshComplexStudio() {
           />
         </group>
 
+        <FloatingPriceTags
+          listings={filteredListings}
+          units={masterplan.units}
+          selectedListingId={selectedListing?.id ?? null}
+          visible={listingsEnabled && showBuildings && buildHud.phase !== "roads"}
+          onSelectListing={handleSelectListing}
+        />
+
         <BuildWaveDriver
           clockRef={buildClockRef}
           schedule={buildSchedule}
@@ -572,6 +863,12 @@ export function SantoshComplexStudio() {
           onChapterChange={setActiveChapter}
           telemetryRef={telemetryRef}
           onPointerLockChange={setPointerLocked}
+          dragMoveMode={dragMoveMode}
+          onRequestOrbitMode={handleRequestOrbitMode}
+          tourPlaying={tourPlaying}
+          tourNonce={tourNonce}
+          onTourProgress={handleTourProgress}
+          zoomCommand={zoomCommand}
         />
 
         <PostProcessingFX timeOfDay={timeOfDay} mode={mode} />
@@ -613,29 +910,54 @@ export function SantoshComplexStudio() {
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setExplorerOpen((v) => !v)}
+            onClick={() => {
+              setExplorerOpen((v) => !v);
+              setListingsDrawerOpen(false);
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/85 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-xl transition hover:border-amber-400/50"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-amber-400" />
             {explorerOpen ? "Hide Directory" : "Units & CAD Tools"}
           </button>
 
-          {/* Time-of-Day Quick Switcher */}
+          {/* Real Estate Team Listings Button */}
+          <button
+            type="button"
+            data-testid="listings-toggle-button"
+            onClick={() => {
+              setListingsDrawerOpen((v) => !v);
+              setExplorerOpen(false);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-lg backdrop-blur-xl transition ${
+              listingsDrawerOpen || listingsEnabled
+                ? "border-yellow-400/70 bg-yellow-400 text-slate-950 hover:bg-yellow-300"
+                : "border-white/15 bg-slate-950/85 text-yellow-300 hover:border-yellow-400/50"
+            }`}
+          >
+            <Tag className="h-3.5 w-3.5" />
+            Listings ({filteredListings.length})
+          </button>
+
+          {/* Time-of-Day Quick Switcher (Golden | Day | Twilight | Night 3s Sky Fade) */}
           <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/85 p-1 backdrop-blur-xl">
             {(
               [
                 ["golden", Sunset, "Golden"],
                 ["daylight", Sun, "Day"],
-                ["twilight", Moon, "Twilight"],
+                ["twilight", MoonStar, "Twilight"],
+                ["night", Moon, "Night"],
               ] as const
             ).map(([id, Icon, lbl]) => (
               <button
                 key={id}
                 type="button"
+                data-testid={`time-${id}-button`}
                 onClick={() => setTimeOfDay(id)}
                 className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
                   timeOfDay === id
-                    ? "bg-amber-500 text-slate-950 font-semibold"
+                    ? id === "night"
+                      ? "bg-indigo-500 text-white font-semibold shadow-sm"
+                      : "bg-amber-500 text-slate-950 font-semibold"
                     : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
@@ -698,7 +1020,7 @@ export function SantoshComplexStudio() {
                     : "border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
                 }`}
               >
-                {blk === "all" ? "All (34)" : `Blk ${blk}`}
+                {blk === "all" ? `All (${masterplan.units.length})` : `Blk ${blk}`}
               </button>
             ))}
           </div>
@@ -792,6 +1114,149 @@ export function SantoshComplexStudio() {
                 Top-Down CAD 1:1 Alignment Check
               </button>
             </div>
+          </div>
+        </aside>
+      )}
+
+      {/* LEFT REAL ESTATE TEAM LISTINGS DRAWER (Price Filter, Paste Short List & Bright Yellow Map Pins) */}
+      {listingsDrawerOpen && (
+        <aside
+          data-testid="listings-drawer"
+          className="fixed left-4 top-32 z-20 flex max-h-[calc(100vh-14.5rem)] w-80 flex-col gap-2.5 overflow-y-auto rounded-2xl border border-yellow-400/40 bg-slate-950/94 p-3.5 shadow-2xl backdrop-blur-xl sm:left-5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-wider text-yellow-300">
+                <Tag className="h-3.5 w-3.5" />
+                Real Estate Team Listings
+              </h3>
+              <p className="text-[10px] text-slate-400">
+                Matched buildings turn yellow with floating ₹ tags
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setListingsEnabled((v) => !v)}
+              className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                listingsEnabled
+                  ? "border-yellow-400 bg-yellow-400 text-slate-950"
+                  : "border-white/15 bg-white/5 text-slate-300"
+              }`}
+            >
+              {listingsEnabled ? "Highlight ON" : "Highlight OFF"}
+            </button>
+          </div>
+
+          {/* Max Price Filter */}
+          <div className="rounded-xl border border-white/10 bg-slate-900/80 p-2.5">
+            <div className="mb-1 flex items-center justify-between text-[11px]">
+              <span className="font-medium text-slate-200">Max Price Filter</span>
+              <span className="font-mono font-bold text-yellow-300" data-testid="price-filter-value">
+                Up to ₹{maxPriceCr.toFixed(2)} Cr ({filteredListings.length}/{listings.length})
+              </span>
+            </div>
+            <input
+              data-testid="price-filter-slider"
+              type="range"
+              min={1.0}
+              max={4.5}
+              step={0.15}
+              value={maxPriceCr}
+              onChange={(e) => setMaxPriceCr(parseFloat(e.target.value))}
+              className="h-1.5 w-full cursor-pointer accent-yellow-400"
+            />
+          </div>
+
+          {/* Filtered Active Listings */}
+          <div className="space-y-1.5">
+            {filteredListings.map((lst) => (
+              <button
+                key={lst.id}
+                type="button"
+                data-testid={`listing-item-${lst.matchedUnitId ?? lst.id}`}
+                onClick={() => handleSelectListing(lst)}
+                className={`flex w-full items-start justify-between gap-2 rounded-xl border p-2 text-left transition ${
+                  selectedListing?.id === lst.id
+                    ? "border-yellow-400 bg-yellow-400/15 text-white"
+                    : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-yellow-400/50 hover:bg-white/[0.06]"
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[11px] font-semibold">{lst.address}</div>
+                  <div className="truncate text-[10px] text-slate-400">{lst.beds} · {lst.note}</div>
+                </div>
+                <span className="shrink-0 rounded-full bg-yellow-400 px-2 py-0.5 font-mono text-[10px] font-extrabold text-slate-950">
+                  {lst.priceLabel}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Quick Add Single Listing */}
+          <form onSubmit={handleAddSingleListing} className="space-y-1.5 border-t border-white/10 pt-2">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+              Add New Listing
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <input
+                type="text"
+                placeholder="Address (e.g. Unit B8)"
+                value={newAddress}
+                onChange={(e) => setNewAddress(e.target.value)}
+                className="col-span-2 rounded-lg border border-white/10 bg-slate-900 px-2 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Price (₹2.20 Cr)"
+                value={newPrice}
+                onChange={(e) => setNewPrice(e.target.value)}
+                className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-[11px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Beds / Floors"
+                value={newBeds}
+                onChange={(e) => setNewBeds(e.target.value)}
+                className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-[11px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
+              />
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                placeholder="1-line description note..."
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+                className="flex-1 rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-[11px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-lg bg-yellow-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-yellow-300"
+              >
+                <Plus className="h-3 w-3" />
+                Add
+              </button>
+            </div>
+          </form>
+
+          {/* Paste Short List */}
+          <div className="space-y-1.5 border-t border-white/10 pt-2">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+              Or Paste Short List
+            </div>
+            <textarea
+              rows={2}
+              value={bulkPaste}
+              onChange={(e) => setBulkPaste(e.target.value)}
+              placeholder={"Unit C4, ₹2.25 Cr, 2 Floors, Double-height bay\nB7, ₹2.65 Cr, 3 Floors, East promenade"}
+              className="w-full rounded-lg border border-white/10 bg-slate-900 p-2 text-[10px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={handleParseBulkListings}
+              className="w-full rounded-lg border border-yellow-400/40 bg-yellow-400/15 py-1 text-[10px] font-semibold text-yellow-200 hover:bg-yellow-400/25"
+            >
+              Load List & Paint Buildings Yellow
+            </button>
           </div>
         </aside>
       )}
@@ -922,66 +1387,131 @@ export function SantoshComplexStudio() {
           </div>
         )}
         </div>
-      </div>
 
-      {/* SELECTED UNIT INSPECTOR CARD */}
-      {selectedUnit && (
-        <div className="fixed right-4 top-[386px] z-20 w-72 rounded-2xl border border-amber-400/40 bg-slate-950/92 p-4 shadow-2xl backdrop-blur-xl sm:right-5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span
-                className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${BLOCK_BADGE_STYLES[selectedUnit.block]}`}
-              >
-                Block {selectedUnit.block} · {selectedUnit.isAnchor ? "Flagship Anchor" : "S.C.O Outlet"}
-              </span>
-              <h3 className="mt-1.5 font-display text-base font-bold text-white">
-                {selectedUnit.label}
-              </h3>
-              <p className="text-[11px] text-slate-400">{selectedUnit.subtitle}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedUnit(null)}
-              aria-label="Close inspector"
-              className="rounded-lg border border-white/10 p-1 text-slate-400 hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-xl border border-white/10 bg-white/5 p-2">
-              <div className="text-[10px] text-slate-400">Built-up Area</div>
-              <div className="font-mono text-sm font-bold text-amber-300">
-                {(selectedUnit.combinedSqft ?? selectedUnit.sqft).toLocaleString()} sq.ft.
+        {/* SELECTED LISTING DETAIL CARD OR STANDARD CAD UNIT INSPECTOR (cleanly stacked under top-right dock!) */}
+        {selectedListing ? (
+          <div
+            data-testid="listing-detail-card"
+            className="max-h-[calc(100vh-29.5rem)] w-72 overflow-y-auto rounded-2xl border-2 border-yellow-400/75 bg-slate-950/95 p-3.5 shadow-2xl backdrop-blur-xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="inline-block rounded-full bg-yellow-400 px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-slate-950">
+                  {selectedListing.priceLabel} · {selectedListing.matchedUnitId ?? "Site"}
+                </span>
+                <h3 className="mt-1.5 font-display text-sm font-bold text-white">
+                  {selectedListing.address}
+                </h3>
+                <p className="mt-0.5 text-[11px] text-yellow-200/90">{selectedListing.beds}</p>
               </div>
-              <div className="text-[10px] text-slate-400">{selectedUnit.floors}</div>
+              <button
+                type="button"
+                onClick={() => setSelectedListing(null)}
+                aria-label="Close listing card"
+                className="rounded-lg border border-white/10 p-1 text-slate-400 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <div className="rounded-xl border border-white/10 bg-white/5 p-2">
-              <div className="text-[10px] text-slate-400">CAD Dimensions</div>
-              <div className="font-mono text-xs font-bold text-sky-300">{selectedUnit.dims}</div>
-              <div className="text-[10px] text-slate-400">Rev. {masterplan.meta.revisionDate}</div>
-            </div>
-          </div>
 
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => flyToUnit(selectedUnit, false)}
-              className="flex-1 rounded-xl bg-amber-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
-            >
-              Fly Closer
-            </button>
-            <button
-              type="button"
-              onClick={() => flyToUnit(selectedUnit, true)}
-              className="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:border-emerald-400/50"
-            >
-              Walk Front
-            </button>
+            <p className="mt-2 rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs leading-relaxed text-slate-200">
+              {selectedListing.note}
+            </p>
+
+            {selectedUnit && (
+              <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+                <span>{selectedUnit.dims}</span>
+                <span className="font-mono text-amber-300">
+                  {(selectedUnit.combinedSqft ?? selectedUnit.sqft).toLocaleString()} sq.ft.
+                </span>
+              </div>
+            )}
+
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                data-testid="book-tour-button"
+                onClick={() =>
+                  setTourBookedIds((prev) => ({ ...prev, [selectedListing.id]: true }))
+                }
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  tourBookedIds[selectedListing.id]
+                    ? "bg-emerald-500 text-slate-950"
+                    : "bg-yellow-400 text-slate-950 hover:bg-yellow-300"
+                }`}
+              >
+                <CalendarCheck className="h-3.5 w-3.5" />
+                {tourBookedIds[selectedListing.id] ? "Tour Requested ✓" : "Book a Tour"}
+              </button>
+              {selectedUnit && (
+                <button
+                  type="button"
+                  onClick={() => flyToUnit(selectedUnit, true)}
+                  className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-yellow-400/50"
+                >
+                  Walk Front
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        ) : selectedUnit ? (
+          <div className="max-h-[calc(100vh-29.5rem)] w-72 overflow-y-auto rounded-2xl border border-amber-400/40 bg-slate-950/92 p-3.5 shadow-2xl backdrop-blur-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span
+                  className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${BLOCK_BADGE_STYLES[selectedUnit.block]}`}
+                >
+                  Block {selectedUnit.block} · {selectedUnit.isAnchor ? "Flagship Anchor" : "S.C.O Outlet"}
+                </span>
+                <h3 className="mt-1.5 font-display text-base font-bold text-white">
+                  {selectedUnit.label}
+                </h3>
+                <p className="text-[11px] text-slate-400">{selectedUnit.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedUnit(null)}
+                aria-label="Close inspector"
+                className="rounded-lg border border-white/10 p-1 text-slate-400 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl border border-white/10 bg-white/5 p-2">
+                <div className="text-[10px] text-slate-400">Built-up Area</div>
+                <div className="font-mono text-sm font-bold text-amber-300">
+                  {(selectedUnit.combinedSqft ?? selectedUnit.sqft).toLocaleString()} sq.ft.
+                </div>
+                <div className="text-[10px] text-slate-400">{selectedUnit.floors}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-2">
+                <div className="text-[10px] text-slate-400">CAD Dimensions</div>
+                <div className="font-mono text-xs font-bold text-sky-300">{selectedUnit.dims}</div>
+                <div className="text-[10px] text-slate-400">Rev. {masterplan.meta.revisionDate}</div>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => flyToUnit(selectedUnit, false)}
+                className="flex-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+              >
+                Fly Closer
+              </button>
+              <button
+                type="button"
+                onClick={() => flyToUnit(selectedUnit, true)}
+                className="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-emerald-400/50"
+              >
+                Walk Front
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
 
       {/* WALK MODE GUIDE BANNER */}
       {mode === "walk" && !pointerLocked && (
@@ -995,7 +1525,30 @@ export function SantoshComplexStudio() {
 
       {/* BOTTOM FLOATING STUDIO DOCK */}
       <div className="pointer-events-none fixed bottom-4 left-1/2 z-20 flex w-[96vw] max-w-5xl -translate-x-1/2 flex-col items-center gap-2">
-        {/* Camera Mode Bar */}
+        {/* 20-Second Guided Tour Bottom Caption Pill */}
+        {mode === "tour" && (
+          <div
+            data-testid="tour-caption-banner"
+            className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-2xl border border-sky-400/45 bg-slate-950/92 px-4 py-2 text-xs shadow-2xl backdrop-blur-xl"
+          >
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300 tabular-nums">
+              {tourElapsedSec.toFixed(1)}s / 20.0s
+            </span>
+            <span className="font-medium text-white">{tourCaption}</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (tourFinished) handleStartTour();
+                else setTourPlaying((v) => !v);
+              }}
+              className="rounded-lg border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200 hover:bg-white/20"
+            >
+              {tourFinished ? "Replay Tour" : tourPlaying ? "Pause" : "Resume"}
+            </button>
+          </div>
+        )}
+
+        {/* Camera Mode, 20s Tour, Record Video, Drag-Move Pan & Zoom Bar */}
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/15 bg-slate-950/90 p-1.5 shadow-2xl backdrop-blur-xl">
           {(
             [
@@ -1009,7 +1562,7 @@ export function SantoshComplexStudio() {
               key={id}
               type="button"
               onClick={() => setMode(id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                 mode === id
                   ? "bg-amber-500 text-slate-950 shadow-md"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
@@ -1019,6 +1572,75 @@ export function SantoshComplexStudio() {
               {label}
             </button>
           ))}
+
+          <div className="mx-0.5 h-5 w-px bg-white/15" />
+
+          <button
+            type="button"
+            data-testid="tour-start-button"
+            onClick={handleStartTour}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+              mode === "tour"
+                ? "bg-sky-400 text-slate-950 shadow-md"
+                : "border border-sky-400/35 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
+            }`}
+          >
+            <Navigation className="h-3.5 w-3.5" />
+            Tour (20s)
+          </button>
+
+          <button
+            type="button"
+            data-testid="tour-record-button"
+            onClick={handleToggleRecord}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+              isRecording
+                ? "animate-pulse bg-rose-500 text-white shadow-md"
+                : "border border-rose-400/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
+            }`}
+          >
+            <Video className="h-3.5 w-3.5" />
+            {isRecording ? "Stop Rec" : "Record"}
+          </button>
+
+          <div className="mx-0.5 h-5 w-px bg-white/15" />
+
+          <button
+            type="button"
+            data-testid="drag-move-toggle"
+            onClick={() => {
+              if (mode === "cinematic" || mode === "tour") setMode("orbit");
+              setDragMoveMode((m) => (m === "pan" ? "rotate" : "pan"));
+            }}
+            title="Switch Left Mouse Drag between Orbit Rotate and Map Drag-Move (Right-drag always pans)"
+            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+              dragMoveMode === "pan"
+                ? "bg-emerald-400 text-slate-950 shadow-md"
+                : "border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15"
+            }`}
+          >
+            <Hand className="h-3.5 w-3.5" />
+            {dragMoveMode === "pan" ? "Drag: Move" : "Drag Move"}
+          </button>
+
+          <button
+            type="button"
+            data-testid="zoom-in-button"
+            onClick={() => triggerZoom(-1)}
+            title="Zoom In"
+            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5 text-slate-200 transition hover:bg-white/15 hover:text-white"
+          >
+            <ZoomIn className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            data-testid="zoom-out-button"
+            onClick={() => triggerZoom(1)}
+            title="Zoom Out"
+            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5 text-slate-200 transition hover:bg-white/15 hover:text-white"
+          >
+            <ZoomOut className="h-3.5 w-3.5" />
+          </button>
         </div>
 
         {/* Context-Aware Sub-Bar: 6 Cinematic Film Chapters OR Quick Design View Jumps */}
@@ -1050,6 +1672,9 @@ export function SantoshComplexStudio() {
           </div>
         ) : (
           <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-slate-950/85 px-2.5 py-1.5 shadow-xl backdrop-blur-xl">
+            <span className="hidden px-1 font-mono text-[10px] text-slate-400 lg:inline">
+              ←/→/↑/↓ Pan · 2-Finger Scroll: Zoom to Cursor
+            </span>
             {ZONE_PRESETS.map((z) => (
               <button
                 key={z.id}

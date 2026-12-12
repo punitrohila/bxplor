@@ -106,26 +106,36 @@ def main() -> None:
     # 1. Build NEW Non-HOLD Central Island Units (from WALL_CE 13-08-2026 & FF_CE 06-11-2026)
     # -----------------------------------------------------------------------
     # Partition X coordinates in WALL_PX (display 1191x842):
-    #   C1 west wall = 136.0 (with NW Toilet alcove 142..185, y=378..400, curved SW/NW corners)
+    #   C1 west wall = 137.5 (smooth quarter-circle SW & NW curved corners flanking C-X columns!)
     #   C1/C2 = 247.0
     #   C2/C3 = 353.5
     #   C3/C4 = 460.0
     #   C4/C5 = 566.5
     #   C5/Bik = 673.0
     #   Bik East = 958.0, Bik South = 598.0, C/E spine y = 294.0, Apex North y = 86.0
-    c1_pts = [
-        wall_px_to_world(142.0, 592.0),
-        wall_px_to_world(136.0, 578.0),
-        wall_px_to_world(136.0, 412.0),
-        wall_px_to_world(142.0, 396.0),
-        wall_px_to_world(142.0, 378.0),
-        wall_px_to_world(185.0, 378.0),
-        wall_px_to_world(185.0, 400.0),
-        wall_px_to_world(247.0, 400.0),
-        wall_px_to_world(247.0, 592.0),
+    arc_steps = 5
+    c1_sw_curve = [
+        wall_px_to_world(
+            157.5 - 20.0 * math.sin((i / arc_steps) * (math.pi / 2)),
+            573.0 + 19.5 * math.cos((i / arc_steps) * (math.pi / 2)),
+        )
+        for i in range(arc_steps + 1)
     ]
-    c1_south = edge_info(wall_px_to_world(142.0, 592.0), wall_px_to_world(247.0, 592.0), 0.0, 1.0)
-    c1_west = edge_info(wall_px_to_world(136.0, 578.0), wall_px_to_world(136.0, 412.0), -1.0, 0.0)
+    c1_nw_curve = [
+        wall_px_to_world(
+            157.5 - 20.0 * math.cos((i / arc_steps) * (math.pi / 2)),
+            419.5 - 19.5 * math.sin((i / arc_steps) * (math.pi / 2)),
+        )
+        for i in range(arc_steps + 1)
+    ]
+    c1_pts = [
+        *c1_sw_curve,
+        *c1_nw_curve,
+        wall_px_to_world(247.0, 400.0),
+        wall_px_to_world(247.0, 592.5),
+    ]
+    c1_south = edge_info(wall_px_to_world(157.5, 592.5), wall_px_to_world(247.0, 592.5), 0.0, 1.0)
+    c1_west = edge_info(wall_px_to_world(137.5, 573.0), wall_px_to_world(137.5, 419.5), -1.0, 0.0)
 
     new_central_units: list[dict[str, Any]] = [
         {
@@ -134,8 +144,8 @@ def main() -> None:
             "block": "C",
             "kind": "anchor",
             "tenant": "Tim Hortons",
-            "subtitle": "Corner Cafe S.C.O + Attached 6'×5' Restroom (C-X Perimeter Grid)",
-            "dims": "18'-0\" × 32'-0\" + 6'×5' Restroom | H=35'-4¼\"",
+            "subtitle": "Corner Cafe S.C.O + Curved Front/Back Corners & 6'×5' Restroom (C-X Grid)",
+            "dims": "18'-0\" × 32'-0\" Curved NW/SW + 6'×5' Restroom | H=35'-4¼\"",
             "widthFt": 18.0,
             "depthFt": 32.0,
             "sqft": 1224,
@@ -150,8 +160,8 @@ def main() -> None:
             "facadeEdge": c1_south,
             "westEdge": c1_west,
             "doorPortals": [
-                {"mid": list(edge_info(wall_px_to_world(142, 592), wall_px_to_world(247, 592), 0, 1)["mid"]), "rotY": 0.0, "widthM": 2.4, "heightM": 3.35},
-                {"mid": list(edge_info(wall_px_to_world(136, 578), wall_px_to_world(136, 412), -1, 0)["mid"]), "rotY": -math.pi / 2, "widthM": 2.4, "heightM": 3.35},
+                {"mid": c1_south["mid"], "rotY": 0.0, "widthM": 2.3, "heightM": 3.35},
+                {"mid": c1_west["mid"], "rotY": -math.pi / 2, "widthM": 2.4, "heightM": 3.35},
             ],
         }
     ]
@@ -171,10 +181,10 @@ def main() -> None:
         new_central_units.append(
             {
                 "id": cid,
-                "label": f"{cid} — Central Arched S.C.O (The BBQ Company FF)",
+                "label": f"{cid} — Central Arched S.C.O",
                 "block": "C",
                 "kind": "anchor",
-                "tenant": "The BBQ Company" if idx in (1, 2) else None,
+                "tenant": None,
                 "subtitle": "G+1 Courtyard Arched Outlet + Internal UP Stair & 6'×6' Restroom",
                 "dims": "15'-3\" × 50'-0\" | H=34'-6\"",
                 "widthFt": 17.5,
@@ -216,11 +226,11 @@ def main() -> None:
     new_central_units.append(
         {
             "id": "D1",
-            "label": "BIKANERVALA — Grand Corner Dining Hall",
+            "label": "BIKANERVALA (GF) / The BBQ Company (FF)",
             "block": "D",
             "kind": "anchor",
-            "tenant": "BIKANERVALA",
-            "subtitle": "49'-3\" × 66'-9\" Open Column Hall (CZ-1 Grid, 48'-3\" Triple-Arch Front & East Return)",
+            "tenant": "BIKANERVALA · The BBQ Company (FF)",
+            "subtitle": "GF: BIKANERVALA 49'-3\" × 66'-9\" Hall | FF Above: The BBQ Company Triple-Arch Wing",
             "dims": "49'-3\" × 66'-9\" + NE Wing | H=34'-6\"",
             "widthFt": 49.25,
             "depthFt": 66.75,
@@ -370,8 +380,8 @@ def main() -> None:
     # 2a. Central Island Columns from WALL_CE / column-to-column detail (13-08-2026)
     # C-X perimeter around C1 (9"x1'-3" = 0.23m x 0.38m)
     for cx_px, cy_px, w_m, d_m in [
-        (137.0, 426.0, 0.23, 0.38), (137.0, 497.0, 0.23, 0.38), (137.0, 577.0, 0.23, 0.38),
-        (160.0, 591.0, 0.38, 0.23), (168.0, 392.0, 0.38, 0.23),
+        (137.5, 420.0, 0.23, 0.38), (137.5, 497.0, 0.23, 0.38), (137.5, 573.0, 0.23, 0.38),
+        (158.0, 592.0, 0.38, 0.23), (158.0, 400.5, 0.38, 0.23),
     ]:
         wx, wz = wall_px_to_world(cx_px, cy_px)
         add_col("C-X", "C", "C1", wx, wz, w_m, d_m, 0.0, 10.50)
@@ -626,7 +636,7 @@ def main() -> None:
             "id": "C1_TOILET",
             "label": "C1 Toilet (6'-0\"×5'-0\")",
             "unitId": "C1",
-            "center": list(wall_px_to_world(162.0, 389.0)),
+            "center": list(wall_px_to_world(161.0, 417.0)),
             "widthM": 1.83,
             "depthM": 1.52,
             "angleRad": 0.0,
