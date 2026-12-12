@@ -21,6 +21,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://bxplor.com"),
   title: "Bxplor — Real Estate Digital Growth, 3D Layouts & Film Agency",
   description:
     "Bxplor helps real estate developers sell faster with project branding, 3D layouts, free websites, drone & influencer videos, Meta Ads, and dedicated lead calling.",
