@@ -4,7 +4,12 @@ import React, { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { Sky } from "@react-three/drei";
-import type { MasterplanData, TimeOfDayPreset } from "./types";
+import type { BuildAnimClock, MasterplanData, TimeOfDayPreset } from "./types";
+import {
+  type BuildSchedule,
+  getBuildingRiseProgress,
+  getRoadDrawProgress,
+} from "./buildSequence";
 import {
   getAsphaltTextures,
   getMonumentSignTexture,
@@ -16,6 +21,8 @@ interface Props {
   data: MasterplanData;
   blueprintOpacity: number;
   timeOfDay: TimeOfDayPreset;
+  buildClockRef?: React.MutableRefObject<BuildAnimClock>;
+  buildSchedule?: BuildSchedule;
 }
 
 function makeShapeFromPoly(poly: [number, number][]): THREE.Shape {
@@ -35,7 +42,19 @@ function makeShapeFromPoly(poly: [number, number][]): THREE.Shape {
  * 4 flanking Date Palms, East pocket garden with jhoola swing & bench, instanced lush
  * forest backdrop, and 1:1 UV-aligned CAD blueprint overlay.
  */
-export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
+export function SiteAndRoads({
+  data,
+  blueprintOpacity,
+  timeOfDay,
+  buildClockRef,
+  buildSchedule,
+}: Props) {
+  const highwaySweepRef = useRef<THREE.Group>(null);
+  const sideRoadSweepRef = useRef<THREE.Group>(null);
+  const sitePadGroupRef = useRef<THREE.Group>(null);
+  const monumentGroupRef = useRef<THREE.Group>(null);
+  const eastGardenGroupRef = useRef<THREE.Group>(null);
+  const foliageGroupRef = useRef<THREE.Group>(null);
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const [blueprintTex, settsTex, realGrassTex, gravelTex] = useLoader(THREE.TextureLoader, [
     `${basePath}${data.blueprint.image}`,
@@ -362,8 +381,40 @@ export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
     }
   }, [forestTrees, bollards, zebraStripes, roadArrows, palmPositions, dummy, tmpColor]);
 
-  // Subtle wind sway ONLY on the 8 hero Date Palms (ultra-cheap: 8 matrices/frame!)
+  // Subtle wind sway ONLY on the 8 hero Date Palms + Play/Replay road-drawing sweep
   useFrame(({ clock }) => {
+    const bc = buildClockRef?.current;
+    if (bc && buildSchedule) {
+      const road = getRoadDrawProgress(bc);
+      if (highwaySweepRef.current) {
+        highwaySweepRef.current.visible = road.nh344 > 0.002;
+        highwaySweepRef.current.scale.set(Math.max(0.001, road.nh344), 1, 1);
+      }
+      if (sideRoadSweepRef.current) {
+        sideRoadSweepRef.current.visible = road.sideRoad50ft > 0.002;
+        sideRoadSweepRef.current.scale.set(Math.max(0.001, road.sideRoad50ft), 1, 1);
+      }
+      if (sitePadGroupRef.current) {
+        sitePadGroupRef.current.visible = road.sitePad > 0.002;
+        sitePadGroupRef.current.scale.set(1, Math.max(0.001, road.sitePad), 1);
+        sitePadGroupRef.current.position.y = (1 - road.sitePad) * -0.08;
+      }
+      if (monumentGroupRef.current) {
+        const mScale = getBuildingRiseProgress("MONUMENT_SIGN", buildSchedule, bc);
+        monumentGroupRef.current.visible = mScale > 0.002;
+        monumentGroupRef.current.scale.set(1, Math.max(0.001, mScale), 1);
+      }
+      if (eastGardenGroupRef.current) {
+        const egScale = getBuildingRiseProgress("EAST_GARDEN_PAVILION", buildSchedule, bc);
+        eastGardenGroupRef.current.visible = egScale > 0.002;
+        eastGardenGroupRef.current.scale.set(1, Math.max(0.001, egScale), 1);
+      }
+      if (foliageGroupRef.current) {
+        foliageGroupRef.current.visible = road.foliage > 0.002;
+        foliageGroupRef.current.scale.set(1, Math.max(0.001, road.foliage), 1);
+      }
+    }
+
     if (!palmCrownRef.current) return;
     const t = clock.getElapsedTime();
     for (let i = 0; i < palmPositions.length; i++) {
@@ -465,119 +516,130 @@ export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
         <meshStandardMaterial map={realGrassTex} color="#8ba375" roughness={0.94} />
       </mesh>
 
-      {/* Complex Paved Specular Asphalt Loop Base (exact CAD siteBoundary) */}
-      <mesh geometry={siteSlabGeo} receiveShadow>
-        <meshStandardMaterial
-          map={asphaltTex.map}
-          roughnessMap={asphaltTex.roughnessMap}
-          color="#3a4049"
-          roughness={0.85}
-          metalness={0.08}
-        />
-      </mesh>
-
-      {/* Real Photographic European Granite Cobblestone Parking Bays (3-Tier Front Plaza) */}
-      {parkingPads.map((pad, idx) => (
-        <mesh
-          key={idx}
-          position={pad.pos}
-          rotation={[-Math.PI / 2, 0, 0]}
-          receiveShadow
-        >
-          <planeGeometry args={pad.size} />
+      {/* Site Road Loop Slab, Cobblestone Bays, Zebra Walkways & Planters (Phase 1c: 1.0->2.0s) */}
+      <group ref={sitePadGroupRef}>
+        <mesh geometry={siteSlabGeo} receiveShadow>
           <meshStandardMaterial
-            map={settsTex}
-            bumpMap={paverTex.bumpMap}
-            bumpScale={0.05}
-            color="#d8dde4"
-            roughness={0.82}
+            map={asphaltTex.map}
+            roughnessMap={asphaltTex.roughnessMap}
+            color="#3a4049"
+            roughness={0.85}
+            metalness={0.08}
           />
         </mesh>
-      ))}
 
-      {/* Dual Pedestrian Zebra-Crossing Walkways (InstancedMesh) */}
-      <instancedMesh ref={zebraRef} args={[undefined, undefined, zebraStripes.length]}>
-        <boxGeometry args={[3.2, 0.03, 0.55]} />
-        <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
-      </instancedMesh>
+        {/* Real Photographic European Granite Cobblestone Parking Bays (3-Tier Front Plaza) */}
+        {parkingPads.map((pad, idx) => (
+          <mesh
+            key={idx}
+            position={pad.pos}
+            rotation={[-Math.PI / 2, 0, 0]}
+            receiveShadow
+          >
+            <planeGeometry args={pad.size} />
+            <meshStandardMaterial
+              map={settsTex}
+              bumpMap={paverTex.bumpMap}
+              bumpScale={0.05}
+              color="#d8dde4"
+              roughness={0.82}
+            />
+          </mesh>
+        ))}
 
-      {/* Crisp White Directional Asphalt Loop Arrows (InstancedMesh) */}
-      <instancedMesh ref={arrowRef} args={[arrowGeo, undefined, roadArrows.length]}>
-        <meshStandardMaterial color="#f8fafc" roughness={0.5} side={THREE.DoubleSide} />
-      </instancedMesh>
+        {/* Dual Pedestrian Zebra-Crossing Walkways (InstancedMesh) */}
+        <instancedMesh ref={zebraRef} args={[undefined, undefined, zebraStripes.length]}>
+          <boxGeometry args={[3.2, 0.03, 0.55]} />
+          <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
+        </instancedMesh>
 
-      {/* NH-344 SARSAWA TOLL PLAZA 4-Lane Divided Highway (South Frontage) */}
+        {/* Crisp White Directional Asphalt Loop Arrows (InstancedMesh) */}
+        <instancedMesh ref={arrowRef} args={[arrowGeo, undefined, roadArrows.length]}>
+          <meshStandardMaterial color="#f8fafc" roughness={0.5} side={THREE.DoubleSide} />
+        </instancedMesh>
+
+        {/* CAD Planter & Hedge Islands (drawn with Site Pad after main roads) */}
+        {planterGeos.map((geo, i) => (
+          <group key={i}>
+            <mesh geometry={geo} receiveShadow>
+              <meshStandardMaterial color="#3c6b36" roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+
+      {/* NH-344 SARSAWA TOLL PLAZA 4-Lane Divided Highway (Phase 1a: 0.0->1.15s Left-to-Right Sweep) */}
       <group
         position={[highwayInfo.cx, 0.06, highwayInfo.cz]}
         rotation={[0, -highwayInfo.angle, 0]}
       >
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[highwayInfo.len, 18.5]} />
-          <meshStandardMaterial
-            map={asphaltTex.map}
-            roughnessMap={asphaltTex.roughnessMap}
-            color="#303640"
-            roughness={0.85}
-            metalness={0.08}
-          />
-        </mesh>
-        {/* Central Raised Median */}
-        <mesh position={[0, 0.16, 0]} receiveShadow>
-          <boxGeometry args={[highwayInfo.len, 0.28, 1.3]} />
-          <meshStandardMaterial color="#c8c2b6" roughness={0.8} />
-        </mesh>
-        {/* Photographic Gravel Highway Shoulders */}
-        <mesh position={[0, -0.01, -11.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[highwayInfo.len, 4.4]} />
-          <meshStandardMaterial map={gravelTex} color="#9fa39b" roughness={0.94} />
-        </mesh>
-        <mesh position={[0, -0.01, 11.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[highwayInfo.len, 4.4]} />
-          <meshStandardMaterial map={gravelTex} color="#9fa39b" roughness={0.94} />
-        </mesh>
-        {/* Crisp Highway Edge Lines */}
-        <mesh position={[0, 0.03, -8.5]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[highwayInfo.len, 0.22]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.5} />
-        </mesh>
-        <mesh position={[0, 0.03, 8.5]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[highwayInfo.len, 0.22]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.5} />
-        </mesh>
+        <group ref={highwaySweepRef} position={[-highwayInfo.len / 2, 0, 0]}>
+          <group position={[highwayInfo.len / 2, 0, 0]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[highwayInfo.len, 18.5]} />
+              <meshStandardMaterial
+                map={asphaltTex.map}
+                roughnessMap={asphaltTex.roughnessMap}
+                color="#303640"
+                roughness={0.85}
+                metalness={0.08}
+              />
+            </mesh>
+            {/* Central Raised Median */}
+            <mesh position={[0, 0.16, 0]} receiveShadow>
+              <boxGeometry args={[highwayInfo.len, 0.28, 1.3]} />
+              <meshStandardMaterial color="#c8c2b6" roughness={0.8} />
+            </mesh>
+            {/* Photographic Gravel Highway Shoulders */}
+            <mesh position={[0, -0.01, -11.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[highwayInfo.len, 4.4]} />
+              <meshStandardMaterial map={gravelTex} color="#9fa39b" roughness={0.94} />
+            </mesh>
+            <mesh position={[0, -0.01, 11.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[highwayInfo.len, 4.4]} />
+              <meshStandardMaterial map={gravelTex} color="#9fa39b" roughness={0.94} />
+            </mesh>
+            {/* Crisp Highway Edge Lines */}
+            <mesh position={[0, 0.03, -8.5]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[highwayInfo.len, 0.22]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.03, 8.5]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[highwayInfo.len, 0.22]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.5} />
+            </mesh>
+          </group>
+        </group>
       </group>
 
-      {/* 50' WIDE ROAD (Northwest Angled Boundary) */}
+      {/* 50' WIDE ROAD (Northwest Angled Boundary — Phase 1b: 0.5->1.55s) */}
       <group
         position={[sideRoadInfo.cx, 0.05, sideRoadInfo.cz]}
         rotation={[0, -sideRoadInfo.angleRad, 0]}
       >
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[sideRoadInfo.len, sideRoadInfo.widthM]} />
-          <meshStandardMaterial
-            map={asphaltTex.map}
-            roughnessMap={asphaltTex.roughnessMap}
-            color="#3a404a"
-            roughness={0.85}
-            metalness={0.08}
-          />
-        </mesh>
-        {/* Centerline */}
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[sideRoadInfo.len, 0.18]} />
-          <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
-        </mesh>
+        <group ref={sideRoadSweepRef} position={[-sideRoadInfo.len / 2, 0, 0]}>
+          <group position={[sideRoadInfo.len / 2, 0, 0]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[sideRoadInfo.len, sideRoadInfo.widthM]} />
+              <meshStandardMaterial
+                map={asphaltTex.map}
+                roughnessMap={asphaltTex.roughnessMap}
+                color="#3a404a"
+                roughness={0.85}
+                metalness={0.08}
+              />
+            </mesh>
+            {/* Centerline */}
+            <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[sideRoadInfo.len, 0.18]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+            </mesh>
+          </group>
+        </group>
       </group>
 
-      {/* CAD Planter & Hedge Islands */}
-      {planterGeos.map((geo, i) => (
-        <group key={i}>
-          <mesh geometry={geo} receiveShadow>
-            <meshStandardMaterial color="#3c6b36" roughness={0.9} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* ICONIC FRONT GRANITE MONUMENT WALL ("SANTOSH COMPLEX") + BOXWOOD PLANTER BED */}
+      {/* ICONIC FRONT GRANITE MONUMENT WALL & GATES (Rise in building wave) */}
+      <group ref={monumentGroupRef}>
       <group position={[pylonX, 0.14, pylonZ + 1.0]}>
         {/* Landscaped flanking planter bed */}
         <mesh position={[0, 0.18, 0]} receiveShadow castShadow>
@@ -667,8 +729,10 @@ export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
           />
         </mesh>
       </group>
+      </group>
 
       {/* EAST POCKET GARDEN (Open Landscaped SE Corner: Grounded Lawn Pad, Jhoola Swing & Bench) */}
+      <group ref={eastGardenGroupRef}>
       <group position={[egX, 0.04, egZ]}>
         <mesh position={[0, 0.02, 0]} receiveShadow>
           <boxGeometry args={[18.0, 0.24, 14.0]} />
@@ -706,8 +770,10 @@ export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
           </mesh>
         </group>
       </group>
+      </group>
 
-      {/* INSTANCED LUSH FOREST BACKDROP (212 Multi-Cluster Trees in 3 Draw Calls!) */}
+      {/* INSTANCED LUSH FOREST BACKDROP + DATE PALMS + BOLLARDS (Bloom softly after wave) */}
+      <group ref={foliageGroupRef}>
       <instancedMesh ref={trunkRef} args={[undefined, undefined, forestTrees.length]}>
         <cylinderGeometry args={[0.28, 0.44, 4.4, 6]} />
         <meshStandardMaterial color="#4a3727" roughness={0.92} />
@@ -751,6 +817,7 @@ export function SiteAndRoads({ data, blueprintOpacity, timeOfDay }: Props) {
           emissiveIntensity={lampEmissive}
         />
       </instancedMesh>
+      </group>
 
       {/* 1:1 UV-ALIGNED CAD BLUEPRINT OVERLAY PLANE */}
       {blueprintOpacity > 0.01 && (

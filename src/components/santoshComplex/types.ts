@@ -18,6 +18,8 @@ export type ZonePresetId =
   | "b11Anchor"
   | "centralSouth"
   | "centralIsland"
+  | "bikanerInterior"
+  | "centralLift"
   | "eastGarden";
 
 export interface FacadeEdgeInfo {
@@ -25,6 +27,79 @@ export interface FacadeEdgeInfo {
   normal?: [number, number];
   length: number;
   rotY: number;
+}
+
+export type InteriorViewMode = "exterior" | "interior" | "cutaway";
+
+export type BuildPhase = "idle" | "roads" | "buildings" | "complete";
+
+export interface BuildAnimClock {
+  active: boolean;
+  playing: boolean;
+  completed: boolean;
+  elapsedSec: number;
+  totalDurationSec: number;
+}
+
+export interface DoorPortalSpec {
+  mid: [number, number];
+  rotY: number;
+  widthM: number;
+  heightM: number;
+}
+
+export interface StructuralColumn {
+  id: string;
+  label: string;
+  block: BlockId;
+  unitId: string;
+  pos: [number, number];
+  size: [number, number];
+  angleRad: number;
+  heightM: number;
+}
+
+export interface StaircaseSpec {
+  id: string;
+  unitId: string;
+  block: BlockId;
+  start: [number, number];
+  end: [number, number];
+  widthM: number;
+  riseM: number;
+  steps: number;
+}
+
+export interface ElevatorSpec {
+  id: string;
+  label: string;
+  block: BlockId;
+  unitId: string;
+  center: [number, number];
+  widthM: number;
+  depthM: number;
+  angleRad: number;
+  maxTravelM: number;
+}
+
+export interface RestroomSpec {
+  id: string;
+  label: string;
+  unitId: string;
+  center: [number, number];
+  widthM: number;
+  depthM: number;
+  angleRad: number;
+  cubicles: number;
+}
+
+export interface FirstFloorSlabSpec {
+  unitId: string;
+  block: BlockId;
+  elevationM: number;
+  secondElevationM?: number | null;
+  outer: [number, number][];
+  holes: [number, number][][];
 }
 
 export interface CommercialUnit {
@@ -47,6 +122,11 @@ export interface CommercialUnit {
   polygon: [number, number][];
   upperPolygon?: [number, number][] | null;
   facadeEdge?: FacadeEdgeInfo;
+  westEdge?: FacadeEdgeInfo;
+  eastEdge?: FacadeEdgeInfo;
+  diagEdge?: FacadeEdgeInfo;
+  neEdge?: FacadeEdgeInfo;
+  doorPortals?: DoorPortalSpec[];
 }
 
 export interface CoreBlock {
@@ -145,6 +225,11 @@ export interface MasterplanData {
     inGate: [number, number];
     outGate: [number, number];
   };
+  structuralColumns?: StructuralColumn[];
+  staircases?: StaircaseSpec[];
+  elevators?: ElevatorSpec[];
+  restrooms?: RestroomSpec[];
+  firstFloorSlabs?: FirstFloorSlabSpec[];
 }
 
 export interface CameraTargetRequest {

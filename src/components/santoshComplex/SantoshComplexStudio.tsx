@@ -3,7 +3,7 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import {
@@ -16,6 +16,7 @@ import {
   Eye,
   Film,
   Footprints,
+  Layers,
   Map as MapIcon,
   Moon,
   Orbit,
@@ -31,16 +32,25 @@ import {
 import masterplanRaw from "@/data/santosh-complex-masterplan.json";
 import { SiteAndRoads } from "./SiteAndRoads";
 import { ComplexArchitecture } from "./ComplexArchitecture";
+import { InteriorAndStructure } from "./InteriorAndStructure";
 import { LivingTrafficAndCars } from "./LivingTrafficAndCars";
 import { CINEMATIC_CHAPTERS, CinematicCameraRig } from "./CinematicCameraRig";
 import { PostProcessingFX } from "./PostProcessingFX";
 import { Minimap2D } from "./Minimap2D";
+import {
+  type BuildSchedule,
+  computeBuildSchedule,
+  getBuildCounterState,
+} from "./buildSequence";
 import type {
   BlockId,
+  BuildAnimClock,
+  BuildPhase,
   CameraMode,
   CameraTargetRequest,
   CameraTelemetry,
   CommercialUnit,
+  InteriorViewMode,
   MasterplanData,
   TimeOfDayPreset,
   ZonePresetId,
@@ -118,13 +128,76 @@ const ZONE_PRESETS: { id: ZonePresetId; label: string }[] = [
   { id: "blockB", label: "Block B Promenade" },
   { id: "b11Anchor", label: "B11 Devyani Int'l" },
   { id: "centralSouth", label: "The BBQ Co. / Bikanervala" },
+  { id: "bikanerInterior", label: "Inside Bikanervala Hall" },
+  { id: "centralLift", label: "Inside Central Lift & Stairs" },
   { id: "centralIsland", label: "Block E Side View" },
   { id: "eastGarden", label: "East Pocket Garden" },
 ];
 
+function BuildWaveDriver({
+  clockRef,
+  schedule,
+  onSyncHud,
+}: {
+  clockRef: React.MutableRefObject<BuildAnimClock>;
+  schedule: BuildSchedule;
+  onSyncHud: (next: {
+    builtCount: number;
+    totalCount: number;
+    phase: BuildPhase;
+    waveElapsedSec: number;
+    playing: boolean;
+  }) => void;
+}) {
+  const lastSyncRef = useRef({ count: -1, phase: "idle" as BuildPhase, tickBucket: -1, playing: false });
+  const lastWallMsRef = useRef<number | null>(null);
+
+  useFrame(() => {
+    const c = clockRef.current;
+    const now = performance.now();
+    if (!c.active) {
+      lastWallMsRef.current = null;
+      return;
+    }
+
+    const prevMs = lastWallMsRef.current ?? now;
+    lastWallMsRef.current = now;
+    // Use real wall-clock delta (clamped only against long tab switches > 350ms) so 10s wave matches real wall time!
+    const wallDt = Math.min(0.35, Math.max(0, (now - prevMs) / 1000));
+
+    if (c.playing) {
+      c.elapsedSec = Math.min(c.totalDurationSec, c.elapsedSec + wallDt);
+      if (c.elapsedSec >= c.totalDurationSec) {
+        c.playing = false;
+        c.completed = true;
+      }
+    }
+
+    const st = getBuildCounterState(schedule, c);
+    const bucket = Math.floor(st.waveElapsedSec * 10);
+    if (
+      st.builtCount !== lastSyncRef.current.count ||
+      st.phase !== lastSyncRef.current.phase ||
+      bucket !== lastSyncRef.current.tickBucket ||
+      c.playing !== lastSyncRef.current.playing
+    ) {
+      lastSyncRef.current = {
+        count: st.builtCount,
+        phase: st.phase,
+        tickBucket: bucket,
+        playing: c.playing,
+      };
+      onSyncHud({ ...st, playing: c.playing });
+    }
+  });
+
+  return null;
+}
+
 export function SantoshComplexStudio() {
   const [mode, setMode] = useState<CameraMode>("cinematic");
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDayPreset>("golden");
+  const [interiorViewMode, setInteriorViewMode] = useState<InteriorViewMode>("exterior");
   const [filmPlaying, setFilmPlaying] = useState(true);
   const [activeChapter, setActiveChapter] = useState(0);
   const [chapterJumpNonce, setChapterJumpNonce] = useState(0);
@@ -134,6 +207,28 @@ export function SantoshComplexStudio() {
   const [showVehicles, setShowVehicles] = useState(true);
   const [showLabels, setShowLabels] = useState(false);
   const [blueprintOpacity, setBlueprintOpacity] = useState(0);
+
+  const buildSchedule = useMemo(() => computeBuildSchedule(masterplan), []);
+  const buildClockRef = useRef<BuildAnimClock>({
+    active: false,
+    playing: false,
+    completed: false,
+    elapsedSec: 0,
+    totalDurationSec: buildSchedule.totalDurationSec,
+  });
+  const [buildHud, setBuildHud] = useState<{
+    builtCount: number;
+    totalCount: number;
+    phase: BuildPhase;
+    waveElapsedSec: number;
+    playing: boolean;
+  }>({
+    builtCount: buildSchedule.entries.length,
+    totalCount: buildSchedule.entries.length,
+    phase: "idle",
+    waveElapsedSec: 10.0,
+    playing: false,
+  });
 
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -163,6 +258,49 @@ export function SantoshComplexStudio() {
     []
   );
 
+  const handlePlayBuild = useCallback(() => {
+    const c = buildClockRef.current;
+    // If idle or completed, start fresh from the flat empty map
+    if (!c.active || c.completed) {
+      c.active = true;
+      c.playing = true;
+      c.completed = false;
+      c.elapsedSec = 0;
+      setShowBuildings(true);
+      setMode("orbit");
+      triggerFly([-16, 62, 102], [-4, 2, -4]);
+      setBuildHud({
+        builtCount: 0,
+        totalCount: buildSchedule.entries.length,
+        phase: "roads",
+        waveElapsedSec: 0,
+        playing: true,
+      });
+      return;
+    }
+    // Toggle pause / resume mid-construction
+    c.playing = !c.playing;
+    setBuildHud((prev) => ({ ...prev, playing: c.playing }));
+  }, [buildSchedule.entries.length, triggerFly]);
+
+  const handleReplayBuild = useCallback(() => {
+    const c = buildClockRef.current;
+    c.active = true;
+    c.playing = true;
+    c.completed = false;
+    c.elapsedSec = 0;
+    setShowBuildings(true);
+    setMode("orbit");
+    triggerFly([-16, 62, 102], [-4, 2, -4]);
+    setBuildHud({
+      builtCount: 0,
+      totalCount: buildSchedule.entries.length,
+      phase: "roads",
+      waveElapsedSec: 0,
+      playing: true,
+    });
+  }, [buildSchedule.entries.length, triggerFly]);
+
   const jumpToChapter = useCallback((idx: number) => {
     setMode("cinematic");
     setActiveChapter(idx);
@@ -173,6 +311,21 @@ export function SantoshComplexStudio() {
     (preset: ZonePresetId) => {
       setActiveZone(preset);
       const lm = masterplan.landmarks;
+      const bik = masterplan.units.find((u) => u.id === "D1");
+      const e2 = masterplan.units.find((u) => u.id === "E2");
+      if (preset === "bikanerInterior" && bik) {
+        setMode("walk");
+        const [bx, bz] = bik.centroid;
+        triggerFly([bx, 2.2, bz + 8.5], [bx, 3.6, bz - 5.0]);
+        return;
+      }
+      if (preset === "centralLift" && e2) {
+        setMode("walk");
+        const lift = masterplan.elevators?.[0];
+        const [lx, lz] = lift ? lift.center : e2.centroid;
+        triggerFly([lx + 0.8, 2.2, lz + 4.2], [lx - 0.3, 2.6, lz - 0.5]);
+        return;
+      }
       if (preset === "blockA") {
         // Dedicated 13' Wide Arched Corridor Walkthrough perspective!
         const a3 = masterplan.colonnades.blockA[1];
@@ -182,7 +335,7 @@ export function SantoshComplexStudio() {
         return;
       }
 
-      if (mode === "cinematic" || mode === "topdown") {
+      if (mode === "cinematic" || mode === "topdown" || mode === "walk") {
         setMode("orbit");
       }
 
@@ -198,6 +351,8 @@ export function SantoshComplexStudio() {
         blockB: { pos: [lm.blockB[0] - 26, 13, lm.blockB[1] + 14], tgt: [lm.blockB[0], 5, lm.blockB[1]] },
         b11Anchor: { pos: [lm.b11Anchor[0] - 16, 14, lm.b11Anchor[1] + 30], tgt: [lm.b11Anchor[0], 6, lm.b11Anchor[1]] },
         centralSouth: { pos: [lm.centralSouth[0] + 28, 10, lm.centralSouth[1] + 24], tgt: [lm.centralSouth[0] + 8, 5, lm.centralSouth[1]] },
+        bikanerInterior: { pos: [5, 2.2, 21], tgt: [5, 3.6, 10] },
+        centralLift: { pos: [0, 2.2, 4], tgt: [0, 3.6, -1] },
         centralIsland: { pos: [19.5, 7.2, -16.5], tgt: [-4.5, 4.5, -7.0] },
         eastGarden: { pos: [lm.eastGarden[0] - 22, 12, lm.eastGarden[1] + 20], tgt: [lm.eastGarden[0], 3, lm.eastGarden[1]] },
       };
@@ -369,6 +524,8 @@ export function SantoshComplexStudio() {
             data={masterplan}
             blueprintOpacity={blueprintOpacity}
             timeOfDay={timeOfDay}
+            buildClockRef={buildClockRef}
+            buildSchedule={buildSchedule}
           />
           <ComplexArchitecture
             data={masterplan}
@@ -377,15 +534,33 @@ export function SantoshComplexStudio() {
             onSelectUnit={(u) => flyToUnit(u, false)}
             onHoverUnit={setHoveredId}
             showBuildings={showBuildings}
-            showLabels={showLabels}
+            showLabels={showLabels && buildHud.phase !== "roads" && buildHud.phase !== "buildings"}
+            interiorViewMode={interiorViewMode}
             timeOfDay={timeOfDay}
+            buildClockRef={buildClockRef}
+            buildSchedule={buildSchedule}
+          />
+          <InteriorAndStructure
+            data={masterplan}
+            showBuildings={showBuildings}
+            interiorViewMode={interiorViewMode}
+            timeOfDay={timeOfDay}
+            buildClockRef={buildClockRef}
+            buildSchedule={buildSchedule}
           />
           <LivingTrafficAndCars
             data={masterplan}
             visible={showVehicles}
             timeOfDay={timeOfDay}
+            buildClockRef={buildClockRef}
           />
         </group>
+
+        <BuildWaveDriver
+          clockRef={buildClockRef}
+          schedule={buildSchedule}
+          onSyncHud={setBuildHud}
+        />
 
         <CinematicCameraRig
           data={masterplan}
@@ -465,6 +640,31 @@ export function SantoshComplexStudio() {
                 }`}
               >
                 <Icon className="h-3 w-3" />
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          {/* Exterior / Interior Walkthrough / Dollhouse Cutaway Switcher */}
+          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/85 p-1 backdrop-blur-xl">
+            {(
+              [
+                ["exterior", "Exterior"],
+                ["interior", "Interior"],
+                ["cutaway", "Cutaway"],
+              ] as const
+            ).map(([id, lbl]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setInteriorViewMode(id)}
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                  interiorViewMode === id
+                    ? "bg-sky-500 text-slate-950 font-semibold"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Layers className="h-3 w-3" />
                 {lbl}
               </button>
             ))}
@@ -596,16 +796,94 @@ export function SantoshComplexStudio() {
         </aside>
       )}
 
-      {/* TOP-RIGHT MINIMAP & EXPORT TOOLS */}
-      <div className="fixed right-4 top-4 z-20 hidden flex-col items-end gap-2 sm:right-5 sm:top-5 md:flex">
-        <Minimap2D
-          data={masterplan}
-          selectedId={selectedUnit?.id ?? null}
-          telemetryRef={telemetryRef}
-          onTeleport={handleMinimapTeleport}
-        />
+      {/* TOP-RIGHT CONSTRUCTION COUNTER + PLAY/REPLAY + MINIMAP & EXPORT TOOLS */}
+      <div className="fixed right-4 top-4 z-30 flex flex-col items-end gap-2 sm:right-5 sm:top-5">
+        {/* LIVE CONSTRUCTION WAVE COUNTER + PLAY / REPLAY */}
+        <div className="flex flex-col gap-2 rounded-2xl border border-amber-400/35 bg-slate-950/92 px-3.5 py-2.5 shadow-2xl backdrop-blur-xl min-w-[235px]">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-300/90">
+                {buildHud.phase === "roads"
+                  ? "Laying Main Roads"
+                  : buildHud.phase === "buildings"
+                  ? "Rising: Center → Edges"
+                  : buildHud.phase === "complete"
+                  ? "Construction Complete"
+                  : "Buildings Built"}
+              </p>
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  data-testid="live-building-counter"
+                  className="font-mono text-lg font-extrabold tabular-nums text-white"
+                >
+                  {buildHud.builtCount}
+                </span>
+                <span className="font-mono text-xs text-slate-400 tabular-nums">
+                  / {buildHud.totalCount}
+                </span>
+                {buildHud.phase !== "idle" && (
+                  <span className="ml-1 font-mono text-[10px] text-emerald-300 tabular-nums">
+                    {buildHud.waveElapsedSec.toFixed(1)}s / 10.0s
+                  </span>
+                )}
+              </div>
+            </div>
 
-        <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur-xl">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="build-play-button"
+                onClick={handlePlayBuild}
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 shadow-md transition hover:bg-amber-400"
+              >
+                {buildHud.playing ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5" />
+                    Pause
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5" />
+                    Play
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                data-testid="build-replay-button"
+                onClick={handleReplayBuild}
+                className="inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:border-amber-400/50 hover:bg-white/20"
+                title="Replay construction wave from flat empty map"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-amber-300" />
+                Replay
+              </button>
+            </div>
+          </div>
+
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-sky-400 via-amber-400 to-emerald-400 transition-[width] duration-100"
+              style={{
+                width: `${
+                  buildHud.totalCount > 0
+                    ? Math.round((buildHud.builtCount / buildHud.totalCount) * 100)
+                    : 100
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="hidden flex-col items-end gap-2 md:flex">
+          <Minimap2D
+            data={masterplan}
+            selectedId={selectedUnit?.id ?? null}
+            telemetryRef={telemetryRef}
+            onTeleport={handleMinimapTeleport}
+          />
+
+          <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur-xl">
           <button
             type="button"
             onClick={handleExportGLB}
@@ -643,11 +921,12 @@ export function SantoshComplexStudio() {
             {exportStatus}
           </div>
         )}
+        </div>
       </div>
 
       {/* SELECTED UNIT INSPECTOR CARD */}
       {selectedUnit && (
-        <div className="fixed right-4 top-[292px] z-20 w-72 rounded-2xl border border-amber-400/40 bg-slate-950/92 p-4 shadow-2xl backdrop-blur-xl sm:right-5">
+        <div className="fixed right-4 top-[386px] z-20 w-72 rounded-2xl border border-amber-400/40 bg-slate-950/92 p-4 shadow-2xl backdrop-blur-xl sm:right-5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <span

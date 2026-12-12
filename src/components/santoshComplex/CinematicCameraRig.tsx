@@ -223,8 +223,9 @@ export function CinematicCameraRig({
   useEffect(() => {
     if (!flyRequest) return;
     if (mode === "walk") {
+      walkHeightRef.current = THREE.MathUtils.clamp(flyRequest.position[1], 1.6, 10.5);
       camera.position.set(flyRequest.position[0], walkHeightRef.current, flyRequest.position[2]);
-      camera.lookAt(flyRequest.target[0], walkHeightRef.current, flyRequest.target[2]);
+      camera.lookAt(flyRequest.target[0], flyRequest.target[1], flyRequest.target[2]);
       return;
     }
     flyState.current.destPos.set(...flyRequest.position);
@@ -429,7 +430,7 @@ export function CinematicCameraRig({
           enableDamping
           dampingFactor={0.07}
           maxPolarAngle={mode === "topdown" ? 0.14 : Math.PI * 0.482}
-          minDistance={10}
+          minDistance={2.5}
           maxDistance={260}
           onStart={() => {
             flyState.current.active = false;

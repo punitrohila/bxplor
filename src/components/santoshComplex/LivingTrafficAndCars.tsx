@@ -3,13 +3,15 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import type { MasterplanData, TimeOfDayPreset } from "./types";
+import type { BuildAnimClock, MasterplanData, TimeOfDayPreset } from "./types";
 import { getCarShadowTexture } from "./textures";
+import { getRoadDrawProgress } from "./buildSequence";
 
 interface Props {
   data: MasterplanData;
   visible: boolean;
   timeOfDay: TimeOfDayPreset;
+  buildClockRef?: React.MutableRefObject<BuildAnimClock>;
 }
 
 const CAR_PALETTE = [
@@ -105,7 +107,8 @@ const WHEEL_OFFSETS: [number, number, number][] = [
  * - Front Matrix LED headlights + Rear full-width crimson LED tailbars on ALL cars
  * - Soft radial AO contact shadow under EVERY parked & moving car!
  */
-export function LivingTrafficAndCars({ data, visible, timeOfDay }: Props) {
+export function LivingTrafficAndCars({ data, visible, timeOfDay, buildClockRef }: Props) {
+  const vehiclesGroupRef = useRef<THREE.Group>(null);
   const isEvening = timeOfDay === "twilight" || timeOfDay === "golden";
   const headIntensity = timeOfDay === "twilight" ? 3.2 : timeOfDay === "golden" ? 1.8 : 0.4;
   const tailIntensity = timeOfDay === "twilight" ? 2.8 : timeOfDay === "golden" ? 1.5 : 0.35;
@@ -301,6 +304,12 @@ export function LivingTrafficAndCars({ data, visible, timeOfDay }: Props) {
 
   // Animate moving vehicles smoothly at 60 FPS (zero heap allocations!)
   useFrame(({ clock }) => {
+    const bc = buildClockRef?.current;
+    if (vehiclesGroupRef.current && bc) {
+      const roadProg = getRoadDrawProgress(bc);
+      vehiclesGroupRef.current.visible = roadProg.traffic > 0.01;
+      vehiclesGroupRef.current.scale.set(1, Math.max(0.01, roadProg.traffic), 1);
+    }
     if (
       !visible ||
       !bodyRef.current ||
@@ -351,7 +360,7 @@ export function LivingTrafficAndCars({ data, visible, timeOfDay }: Props) {
   if (!visible) return null;
 
   return (
-    <group name="SantoshComplexVehicles">
+    <group ref={vehiclesGroupRef} name="SantoshComplexVehicles">
       {/* 1. Lower Automotive Body (clean satin-gloss paint, zero harsh glare) */}
       <instancedMesh ref={bodyRef} args={[lowerBodyGeo, undefined, TOTAL_CARS]} castShadow>
         <meshPhysicalMaterial
