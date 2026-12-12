@@ -22,9 +22,39 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://bxplor.com"),
-  title: "Bxplor — Real Estate Digital Growth, 3D Layouts & Film Agency",
+  title: "Bxplor — Real Estate Growth, 3D Layouts & Film Agency",
   description:
-    "Bxplor helps real estate developers sell faster with project branding, 3D layouts, free websites, drone & influencer videos, Meta Ads, and dedicated lead calling.",
+    "360° Real Estate Growth Agency: 3D property layouts, free custom project websites, drone & influencer reels, Meta Ads, and dedicated lead calling.",
+  alternates: {
+    canonical: "https://bxplor.com",
+  },
+  icons: {
+    icon: "/bxplor-logo.jpg",
+    apple: "/bxplor-logo.jpg",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://bxplor.com",
+    siteName: "Bxplor",
+    title: "Bxplor — Real Estate Growth, 3D Layouts & Film Agency",
+    description:
+      "360° Real Estate Growth Agency: 3D property layouts, free custom project websites, drone & influencer reels, Meta Ads, and dedicated lead calling.",
+    images: [
+      {
+        url: "/bxplor-logo.jpg",
+        width: 1024,
+        height: 1024,
+        alt: "Bxplor — Real Estate Growth, 3D Layouts & Film Agency",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Bxplor — Real Estate Growth, 3D Layouts & Film Agency",
+    description:
+      "360° Real Estate Growth Agency: 3D property layouts, free custom project websites, drone & influencer reels, Meta Ads, and dedicated lead calling.",
+    images: ["/bxplor-logo.jpg"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

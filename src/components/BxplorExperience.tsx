@@ -334,15 +334,17 @@ export function BxplorExperience() {
             clearProps: "transform",
           });
 
-          ScrollTrigger.create({
-            trigger: "#hero",
-            start: "top top",
-            end: "bottom top",
-            scrub: 0.9,
-            onUpdate: (self) => {
-              scrollProgressRef.current = self.progress;
-            },
-          });
+          if (containerRef.current) {
+            ScrollTrigger.create({
+              trigger: containerRef.current,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: 0.9,
+              onUpdate: (self) => {
+                scrollProgressRef.current = self.progress;
+              },
+            });
+          }
 
           const animateScrub = (
             selector: string,
@@ -406,15 +408,17 @@ export function BxplorExperience() {
             clearProps: "transform",
           });
 
-          ScrollTrigger.create({
-            trigger: "#hero",
-            start: "top top",
-            end: "bottom top",
-            scrub: 0.65,
-            onUpdate: (self) => {
-              scrollProgressRef.current = self.progress;
-            },
-          });
+          if (containerRef.current) {
+            ScrollTrigger.create({
+              trigger: containerRef.current,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: 0.65,
+              onUpdate: (self) => {
+                scrollProgressRef.current = self.progress;
+              },
+            });
+          }
 
           const cards = gsap.utils.toArray<HTMLElement>(
             ".swipe-top, .swipe-left, .swipe-bottom, .swipe-right"
@@ -466,8 +470,19 @@ export function BxplorExperience() {
   return (
     <div
       ref={containerRef}
-      className="min-h-screen bg-[#030B17] pb-16 text-[#F8FAFC] md:pb-0"
+      className="relative min-h-screen overflow-x-clip bg-[#030B17] pb-20 text-[#F8FAFC] md:pb-0"
     >
+      {/* Fixed Full-Viewport Rotating 3D >X Emblem Background */}
+      <div
+        aria-hidden="true"
+        className="bx-grid-bg pointer-events-none fixed inset-0 z-0 h-[100dvh] w-full overflow-hidden bg-[#030B17]"
+      >
+        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#12A8F6]/18 blur-[110px] sm:h-[560px] sm:w-[560px] sm:blur-[120px]" />
+        <div className="h-full w-full opacity-80">
+          <HeroCanvasWrapper scrollProgressRef={scrollProgressRef} />
+        </div>
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(3,11,23,0.28)_0%,rgba(3,11,23,0.58)_68%,rgba(3,11,23,0.84)_100%)]" />
+      </div>
       {/* Minimalist Navigation */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#030B17]/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:h-18 sm:px-6 lg:px-10">
@@ -510,10 +525,10 @@ export function BxplorExperience() {
 
           <a
             href="#contact"
-            className="bx-btn hidden items-center gap-2 rounded-full bg-[#12A8F6] px-5 py-2.5 text-sm font-semibold text-[#030B17] hover:bg-[#38BDF8] md:inline-flex"
+            className="bx-btn bx-btn-glass hidden items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold md:inline-flex"
           >
             Book a Pitch
-            <ArrowUpRight className="h-4 w-4" />
+            <ArrowUpRight className="h-4 w-4 text-[#38BDF8]" />
           </a>
 
           <button
@@ -565,37 +580,22 @@ export function BxplorExperience() {
               <a
                 href="#contact"
                 onClick={() => setMobileMenuOpen(false)}
-                className="mt-2 inline-flex items-center justify-center gap-2 rounded-full bg-[#12A8F6] px-5 py-3 text-sm font-semibold text-[#030B17]"
+                className="bx-btn bx-btn-glass mt-2 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"
               >
                 Book a Pitch
-                <ArrowUpRight className="h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4 text-[#38BDF8]" />
               </a>
             </div>
           </div>
         )}
       </header>
 
-      <main>
-        {/* HERO — Full-bleed continuously rotating 3D >X emblem behind content */}
+      <main className="relative z-10">
+        {/* HERO — Floating seamlessly over fixed full-viewport rotating 3D >X */}
         <section
           id="hero"
-          className="bx-grid-bg relative flex min-h-[92vh] items-center justify-center overflow-hidden pt-20 sm:min-h-screen"
+          className="relative flex min-h-[92dvh] items-center justify-center overflow-hidden pt-20 sm:min-h-screen"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#12A8F6]/16 blur-[120px] sm:h-[560px] sm:w-[560px]"
-          />
-
-          {/* Full-bleed Live Rotating 3D >X Emblem Background */}
-          <div className="absolute inset-0 z-0 opacity-75">
-            <HeroCanvasWrapper scrollProgressRef={scrollProgressRef} />
-          </div>
-
-          {/* Crisp readability scrim */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(circle_at_center,rgba(3,11,23,0.44)_0%,rgba(3,11,23,0.8)_72%,#030B17_100%)]"
-          />
 
           <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-5 py-12 text-center sm:px-6 sm:py-16 lg:px-10">
             <div className="hero-enter mb-5 inline-flex items-center gap-2 rounded-full border border-[#12A8F6]/35 bg-[#030B17]/75 px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-[#38BDF8] backdrop-blur-md sm:mb-6 sm:px-4 sm:text-xs">
@@ -630,14 +630,14 @@ export function BxplorExperience() {
             <div className="hero-enter mt-7 flex w-full flex-col items-center justify-center gap-3 sm:mt-8 sm:w-auto sm:flex-row sm:gap-4">
               <a
                 href="#packages"
-                className="bx-btn inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#12A8F6] px-7 py-3.5 text-sm font-semibold text-[#030B17] shadow-[0_12px_36px_-10px_rgba(18,168,246,0.65)] hover:bg-[#38BDF8] sm:w-auto"
+                className="bx-btn bx-btn-glass inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold sm:w-auto"
               >
                 Claim Free Website Plan
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 text-[#38BDF8]" />
               </a>
               <a
                 href="#portfolio"
-                className="bx-btn inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-[#030B17]/70 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md hover:border-[#12A8F6]/60 hover:bg-[#071426]/90 sm:w-auto"
+                className="bx-btn bx-btn-glass-subtle inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold sm:w-auto"
               >
                 See Santosh Complex
               </a>
@@ -704,7 +704,7 @@ export function BxplorExperience() {
                 return (
                   <article
                     key={service.title}
-                    className={`${dirClass} bx-card rounded-2xl border border-white/[0.08] bg-[#071426]/80 p-6 sm:p-7`}
+                    className={`${dirClass} bx-card rounded-2xl border border-white/[0.08] bg-[#071426]/82 p-6 backdrop-blur-md sm:p-7`}
                   >
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#12A8F6]/25 bg-[#12A8F6]/10 text-[#38BDF8]">
                       <Icon className="h-5 w-5" />
@@ -723,7 +723,7 @@ export function BxplorExperience() {
         </section>
 
         {/* OLD WAY VS BXPLOR SYSTEM */}
-        <section className="reveal-section overflow-x-hidden border-t border-white/[0.06] bg-[#040E1E] py-20 sm:py-24">
+        <section className="reveal-section overflow-x-hidden border-t border-white/[0.06] bg-[#040E1E]/38 py-20 sm:py-24">
           <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-10">
             <div className="swipe-top max-w-2xl">
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#12A8F6]">
@@ -736,7 +736,7 @@ export function BxplorExperience() {
 
             <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
               {/* Old Way */}
-              <div className="swipe-left rounded-3xl border border-white/[0.07] bg-[#071426]/60 p-6 sm:p-8">
+              <div className="swipe-left rounded-3xl border border-white/[0.07] bg-[#071426]/75 p-6 backdrop-blur-md sm:p-8">
                 <p className="font-mono text-xs uppercase tracking-wider text-slate-400">
                   Traditional Real Estate Marketing
                 </p>
@@ -754,7 +754,7 @@ export function BxplorExperience() {
               </div>
 
               {/* Bxplor Way */}
-              <div className="swipe-right rounded-3xl border border-[#12A8F6]/45 bg-gradient-to-br from-[#0A203E] to-[#061326] p-6 sm:p-8">
+              <div className="swipe-right rounded-3xl border border-[#12A8F6]/45 bg-gradient-to-br from-[#0A203E]/90 to-[#061326]/90 p-6 backdrop-blur-md sm:p-8">
                 <p className="font-mono text-xs uppercase tracking-wider text-[#38BDF8]">
                   The Bxplor Real Estate System
                 </p>
@@ -780,7 +780,7 @@ export function BxplorExperience() {
           className="reveal-section scroll-mt-20 overflow-x-hidden border-t border-white/[0.06] py-20 sm:py-24"
         >
           <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-10">
-            <div className="swipe-bottom relative overflow-hidden rounded-3xl border border-[#12A8F6]/45 bg-gradient-to-br from-[#092140] via-[#06152B] to-[#030B17] p-6 shadow-[0_24px_90px_-30px_rgba(18,168,246,0.45)] sm:p-10 lg:p-12">
+            <div className="swipe-bottom relative overflow-hidden rounded-3xl border border-[#12A8F6]/45 bg-gradient-to-br from-[#092140]/88 via-[#06152B]/88 to-[#030B17]/88 p-6 shadow-[0_24px_90px_-30px_rgba(18,168,246,0.45)] backdrop-blur-md sm:p-10 lg:p-12">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#12A8F6]/20 blur-[90px]"
@@ -847,10 +847,10 @@ export function BxplorExperience() {
 
                   <a
                     href="#packages"
-                    className="bx-btn mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#12A8F6] px-6 py-3 text-sm font-semibold text-[#030B17] hover:bg-[#38BDF8]"
+                    className="bx-btn bx-btn-glass mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold"
                   >
                     See ₹90K Breakdown
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-4 w-4 text-[#38BDF8]" />
                   </a>
                 </div>
               </div>
@@ -861,7 +861,7 @@ export function BxplorExperience() {
         {/* PACKAGES / COMBO PLANS */}
         <section
           id="packages"
-          className="reveal-section scroll-mt-20 overflow-x-hidden border-t border-white/[0.06] bg-[#040E1E] py-20 sm:py-24 lg:py-32"
+          className="reveal-section scroll-mt-20 overflow-x-hidden border-t border-white/[0.06] bg-[#040E1E]/38 py-20 sm:py-24 lg:py-32"
         >
           <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-10">
             <div className="swipe-top flex flex-col justify-between gap-5 md:flex-row md:items-end">
@@ -893,8 +893,8 @@ export function BxplorExperience() {
                     key={pkg.id}
                     className={`${dirClass} bx-card relative flex flex-col justify-between rounded-3xl border p-6 sm:p-7 lg:p-8 ${
                       pkg.highlighted
-                        ? "z-10 border-[#12A8F6]/75 bg-gradient-to-b from-[#0C2548] via-[#091D3A] to-[#061326] shadow-[0_30px_95px_-22px_rgba(18,168,246,0.48)] ring-1 ring-[#12A8F6]/45 lg:-my-4 lg:py-10"
-                        : "border-white/[0.09] bg-[#071426]"
+                        ? "z-10 border-[#12A8F6]/75 bg-gradient-to-b from-[#0C2548]/92 via-[#091D3A]/92 to-[#061326]/92 shadow-[0_30px_95px_-22px_rgba(18,168,246,0.48)] ring-1 ring-[#12A8F6]/45 backdrop-blur-md lg:-my-4 lg:py-10"
+                        : "border-white/[0.09] bg-[#071426]/84 backdrop-blur-md"
                     }`}
                   >
                     <div>
@@ -978,8 +978,8 @@ export function BxplorExperience() {
                       }
                       className={`bx-btn mt-8 inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold ${
                         pkg.highlighted
-                          ? "bg-[#12A8F6] text-[#030B17] hover:bg-[#38BDF8]"
-                          : "border border-white/15 bg-white/[0.03] text-white hover:border-[#12A8F6]/60 hover:bg-white/[0.07]"
+                          ? "bx-btn-glass"
+                          : "bx-btn-glass-subtle"
                       }`}
                     >
                       Select {pkg.name}
@@ -1045,7 +1045,7 @@ export function BxplorExperience() {
         {/* PORTFOLIO */}
         <section
           id="portfolio"
-          className="reveal-section scroll-mt-20 overflow-x-hidden border-t border-white/[0.06] bg-[#040E1E] py-20 sm:py-24 lg:py-32"
+          className="reveal-section scroll-mt-20 overflow-x-hidden border-t border-white/[0.06] bg-[#040E1E]/38 py-20 sm:py-24 lg:py-32"
         >
           <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-10">
             <div className="swipe-top max-w-2xl">
@@ -1070,8 +1070,8 @@ export function BxplorExperience() {
                     key={item.title}
                     className={`${dirClass} bx-card flex flex-col justify-between rounded-3xl border p-6 sm:p-7 ${
                       item.live
-                        ? "border-[#12A8F6]/45 bg-gradient-to-br from-[#091D38] to-[#061224]"
-                        : "border-white/[0.08] bg-[#071426]/70"
+                        ? "border-[#12A8F6]/45 bg-gradient-to-br from-[#091D38]/90 to-[#061224]/90 backdrop-blur-md"
+                        : "border-white/[0.08] bg-[#071426]/82 backdrop-blur-md"
                     }`}
                   >
                     <div>
@@ -1146,7 +1146,7 @@ export function BxplorExperience() {
                 return (
                   <div
                     key={item.q}
-                    className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#071426]/80"
+                    className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#071426]/84 backdrop-blur-md"
                   >
                     <button
                       type="button"
@@ -1177,7 +1177,7 @@ export function BxplorExperience() {
         {/* CONTACT */}
         <section
           id="contact"
-          className="reveal-section scroll-mt-20 overflow-x-hidden border-t border-white/[0.06] bg-[#040E1E] py-20 sm:py-24 lg:py-32"
+          className="reveal-section scroll-mt-20 overflow-x-hidden border-t border-white/[0.06] bg-[#040E1E]/38 py-20 sm:py-24 lg:py-32"
         >
           <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-5 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-10">
             <div className="swipe-left flex flex-col justify-between lg:col-span-5">
@@ -1209,7 +1209,7 @@ export function BxplorExperience() {
             </div>
 
             <div className="swipe-right lg:col-span-7">
-              <div className="rounded-3xl border border-white/10 bg-[#071426] p-6 sm:p-8 lg:p-10">
+              <div className="rounded-3xl border border-white/10 bg-[#071426]/86 p-6 backdrop-blur-md sm:p-8 lg:p-10">
                 {submitted ? (
                   <div className="py-8">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#12A8F6]/15 text-[#12A8F6]">
@@ -1227,7 +1227,7 @@ export function BxplorExperience() {
                     <button
                       type="button"
                       onClick={() => setSubmitted(false)}
-                      className="bx-btn mt-6 rounded-full border border-white/15 px-5 py-2.5 text-xs font-semibold text-white hover:border-[#12A8F6]"
+                      className="bx-btn bx-btn-glass-subtle mt-6 rounded-full px-5 py-2.5 text-xs font-semibold"
                     >
                       Submit Another Inquiry
                     </button>
@@ -1331,10 +1331,10 @@ export function BxplorExperience() {
 
                     <button
                       type="submit"
-                      className="bx-btn inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#12A8F6] px-7 py-3.5 text-sm font-semibold text-[#030B17] hover:bg-[#38BDF8] sm:w-auto"
+                      className="bx-btn bx-btn-glass inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold sm:w-auto"
                     >
                       Claim Free Pitch &amp; Website Plan
-                      <ArrowRight className="h-4 w-4" />
+                      <ArrowRight className="h-4 w-4 text-[#38BDF8]" />
                     </button>
                   </form>
                 )}
@@ -1345,7 +1345,7 @@ export function BxplorExperience() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-white/[0.06] bg-[#030B17] py-10">
+      <footer className="relative z-10 border-t border-white/[0.06] bg-[#030B17]/80 py-10 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-5 sm:flex-row sm:px-6 lg:px-10">
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
             <BxplorLogo className="h-7 w-auto" />
@@ -1387,7 +1387,7 @@ export function BxplorExperience() {
           </div>
           <a
             href="#contact"
-            className="bx-btn shrink-0 rounded-full bg-[#12A8F6] px-4 py-2 text-xs font-semibold text-[#030B17]"
+            className="bx-btn bx-btn-glass shrink-0 rounded-full px-4 py-2 text-xs font-semibold"
           >
             Book Pitch
           </a>

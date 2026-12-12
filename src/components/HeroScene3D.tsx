@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Float, Environment, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
@@ -60,10 +60,21 @@ function BxplorEmblem({
   const outerRingRef = useRef<THREE.Mesh>(null);
   const innerRingRef = useRef<THREE.Mesh>(null);
   const spinAngleRef = useRef(0);
+  const pointerRef = useRef({ x: 0, y: 0 });
   const { size } = useThree();
 
   const isMobile = size.width < 640;
-  const responsiveScale = isMobile ? 0.78 : size.width < 1024 ? 0.96 : 1.15;
+  const responsiveScale = isMobile ? 0.68 : size.width < 1024 ? 0.94 : 1.15;
+
+  useEffect(() => {
+    const handlePointerMove = (e: PointerEvent) => {
+      if (window.innerWidth === 0 || window.innerHeight === 0) return;
+      pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerRef.current.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    };
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    return () => window.removeEventListener("pointermove", handlePointerMove);
+  }, []);
 
   const bladeGeom = useMemo(() => createTaperedBladeGeometry(), []);
   const chevronGeom = useMemo(() => createChevronGeometry(), []);
@@ -75,15 +86,15 @@ function BxplorEmblem({
     const dt = Math.min(delta, 0.05);
     const scroll = scrollProgressRef.current;
 
-    // Silky continuous 360° spin in hero background
+    // Silky continuous 360° spin across the entire scrolling experience
     spinAngleRef.current += dt * 0.38;
 
     const targetRotY =
-      spinAngleRef.current + state.pointer.x * 0.28 + scroll * Math.PI * 0.75;
+      spinAngleRef.current + pointerRef.current.x * 0.28 + scroll * Math.PI * 1.4;
     const targetRotX =
-      -state.pointer.y * 0.15 +
+      -pointerRef.current.y * 0.15 +
       Math.sin(state.clock.elapsedTime * 0.45) * 0.07 +
-      scroll * 0.18;
+      scroll * 0.22;
 
     root.rotation.y = THREE.MathUtils.lerp(root.rotation.y, targetRotY, dt * 4);
     root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, targetRotX, dt * 4);
@@ -165,7 +176,7 @@ function BxplorEmblem({
 export default function HeroScene3D({ scrollProgressRef }: HeroScene3DProps) {
   return (
     <Canvas
-      dpr={[1, 1.75]}
+      dpr={[1, 1.5]}
       camera={{ position: [0, 0.1, 6.4], fov: 42 }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
       className="h-full w-full"
