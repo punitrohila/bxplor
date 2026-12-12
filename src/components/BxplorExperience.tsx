@@ -148,7 +148,6 @@ const PACKAGES: PackageTier[] = [
       "4 Promotional Videos every month",
       "Aerial Drone Shoot & Professional Editing",
       "On-Camera Influencer / Presenter Included",
-      "Project Branding & 3D Layout Design",
     ],
   },
   {
