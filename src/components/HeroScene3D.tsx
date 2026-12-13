@@ -64,7 +64,7 @@ function BxplorEmblem({
   const { size } = useThree();
 
   const isMobile = size.width < 640;
-  const responsiveScale = isMobile ? 0.72 : size.width < 1024 ? 0.96 : 1.18;
+  const responsiveScale = isMobile ? 0.68 : size.width < 1024 ? 0.94 : 1.15;
 
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
@@ -109,15 +109,15 @@ function BxplorEmblem({
 
   return (
     <Float speed={1.25} rotationIntensity={0.08} floatIntensity={0.28}>
-      <group ref={rootRef} position={[0, 0.16, 0]} scale={responsiveScale}>
+      <group ref={rootRef} position={[0, 0, 0]} scale={responsiveScale}>
         {/* Sculptural electric-blue X from Bxplor logo */}
         <group position={[0.34, 0, 0]}>
           <mesh geometry={bladeGeom} rotation={[0, 0, 0.58]}>
             <meshPhysicalMaterial
               color="#12A8F6"
-              emissive="#0E84C7"
-              emissiveIntensity={0.58}
-              roughness={0.14}
+              emissive="#0B6FA8"
+              emissiveIntensity={0.45}
+              roughness={0.16}
               metalness={0.82}
               clearcoat={1}
               clearcoatRoughness={0.1}
@@ -126,9 +126,9 @@ function BxplorEmblem({
           <mesh geometry={bladeGeom} rotation={[0, 0, -0.58]} position={[0, 0, 0.03]}>
             <meshPhysicalMaterial
               color="#12A8F6"
-              emissive="#0E84C7"
-              emissiveIntensity={0.58}
-              roughness={0.14}
+              emissive="#0B6FA8"
+              emissiveIntensity={0.45}
+              roughness={0.16}
               metalness={0.82}
               clearcoat={1}
               clearcoatRoughness={0.1}

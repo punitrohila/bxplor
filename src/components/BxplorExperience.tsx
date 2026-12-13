@@ -477,11 +477,11 @@ export function BxplorExperience() {
         aria-hidden="true"
         className="bx-grid-bg pointer-events-none fixed inset-0 z-0 h-[100dvh] w-full overflow-hidden bg-[#030B17]"
       >
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#12A8F6]/22 blur-[110px] sm:h-[580px] sm:w-[580px] sm:blur-[125px]" />
-        <div className="h-full w-full opacity-95">
+        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#12A8F6]/18 blur-[110px] sm:h-[560px] sm:w-[560px] sm:blur-[120px]" />
+        <div className="h-full w-full opacity-80">
           <HeroCanvasWrapper scrollProgressRef={scrollProgressRef} />
         </div>
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(3,11,23,0.06)_0%,rgba(3,11,23,0.44)_68%,rgba(3,11,23,0.82)_100%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(3,11,23,0.28)_0%,rgba(3,11,23,0.58)_68%,rgba(3,11,23,0.84)_100%)]" />
       </div>
       {/* Minimalist Navigation */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#030B17]/80 backdrop-blur-md">
@@ -591,48 +591,82 @@ export function BxplorExperience() {
       </header>
 
       <main className="relative z-10">
-        {/* HERO — Open 3D >X stage with compact frosted-glass card */}
+        {/* HERO — Floating seamlessly over fixed full-viewport rotating 3D >X */}
         <section
           id="hero"
-          className="relative flex min-h-[92dvh] flex-col justify-end overflow-hidden px-4 pb-8 pt-24 sm:min-h-screen sm:px-6 sm:pb-12 sm:pt-28 lg:px-10"
+          className="relative flex min-h-[92dvh] items-center justify-center overflow-hidden pt-20 sm:min-h-screen"
         >
-          <div className="relative z-10 mx-auto w-full max-w-2xl">
-            <div className="hero-enter rounded-3xl border border-[#12A8F6]/35 bg-[#041022]/42 px-5 py-6 text-center shadow-[0_24px_80px_-20px_rgba(18,168,246,0.34),inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-xl sm:px-9 sm:py-7">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#12A8F6]/35 bg-[#030B17]/55 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#38BDF8] sm:text-[11px]">
-                <Building2 className="h-3 w-3 shrink-0" />
-                Real Estate 3D &amp; Growth Agency
+
+          <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-5 py-12 text-center sm:px-6 sm:py-16 lg:px-10">
+            <div className="hero-enter mb-5 inline-flex items-center gap-2 rounded-full border border-[#12A8F6]/35 bg-[#030B17]/75 px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-[#38BDF8] backdrop-blur-md sm:mb-6 sm:px-4 sm:text-xs">
+              <Building2 className="h-3.5 w-3.5 shrink-0" />
+              REAL ESTATE GROWTH, 3D &amp; CONTENT AGENCY
+            </div>
+
+            <h1 className="hero-enter font-display text-[2.2rem] leading-[1.06] font-bold tracking-tight text-white drop-shadow-[0_6px_28px_rgba(3,11,23,0.9)] sm:text-5xl lg:text-[4.3rem]">
+              We turn real estate projects into{" "}
+              <span className="text-[#12A8F6]">sold-out brands.</span>
+            </h1>
+
+            <p className="hero-enter mt-5 max-w-2xl text-sm leading-relaxed text-slate-200 drop-shadow-[0_2px_14px_rgba(3,11,23,0.9)] sm:mt-6 sm:text-lg">
+              Branding, 3D layouts, drone &amp; influencer reels, Meta Ads, and
+              dedicated sales calling — everything a real estate developer needs
+              to turn attention into booked site visits.
+            </p>
+
+            {/* High-Impact Free Website Offer Ribbon */}
+            <a
+              href="#free-website"
+              className="hero-enter mt-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#12A8F6]/45 bg-[#12A8F6]/12 px-4 py-2.5 text-xs font-medium text-white backdrop-blur-md transition-colors hover:border-[#38BDF8] hover:bg-[#12A8F6]/20 sm:rounded-full sm:px-5 sm:text-sm"
+            >
+              <Gift className="h-4 w-4 shrink-0 text-[#38BDF8]" />
+              <span>
+                <strong className="text-[#38BDF8]">FREE Custom Project Website</strong>{" "}
+                (Worth ₹40,000+) included with our ₹90K Launch Accelerator
+              </span>
+              <ArrowRight className="hidden h-3.5 w-3.5 text-[#38BDF8] sm:inline" />
+            </a>
+
+            <div className="hero-enter mt-7 flex w-full flex-col items-center justify-center gap-3 sm:mt-8 sm:w-auto sm:flex-row sm:gap-4">
+              <a
+                href="#packages"
+                className="bx-btn bx-btn-glass inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold sm:w-auto"
+              >
+                Claim Free Website Plan
+                <ArrowRight className="h-4 w-4 text-[#38BDF8]" />
+              </a>
+              <a
+                href="#portfolio"
+                className="bx-btn bx-btn-glass-subtle inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold sm:w-auto"
+              >
+                See Santosh Complex
+              </a>
+            </div>
+
+            <div className="hero-enter mt-10 grid w-full max-w-2xl grid-cols-3 gap-3 rounded-2xl border border-white/10 bg-[#030B17]/70 px-3 py-4 backdrop-blur-md sm:mt-12 sm:gap-6 sm:px-6 sm:py-5">
+              <div>
+                <p className="font-display text-lg font-bold text-white sm:text-2xl">
+                  360°
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-300 sm:text-xs">
+                  Brand to Calling
+                </p>
               </div>
-
-              <h1 className="mt-3 font-display text-2xl leading-[1.12] font-bold tracking-tight text-white drop-shadow-[0_4px_20px_rgba(3,11,23,0.8)] sm:text-4xl">
-                Real estate projects into{" "}
-                <span className="text-[#12A8F6]">sold-out brands.</span>
-              </h1>
-
-              <p className="mx-auto mt-2.5 max-w-lg text-xs leading-relaxed text-slate-300 sm:text-sm">
-                3D layouts, drone &amp; influencer reels, Meta Ads, plus a{" "}
-                <a
-                  href="#free-website"
-                  className="font-semibold text-[#38BDF8] underline decoration-[#12A8F6]/50 underline-offset-4 hover:text-white"
-                >
-                  FREE project website
-                </a>
-                .
-              </p>
-
-              <div className="mt-5 flex w-full flex-col items-center justify-center gap-2.5 sm:flex-row sm:gap-3.5">
-                <a
-                  href="#packages"
-                  className="bx-btn bx-btn-glass inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-semibold sm:w-auto sm:text-sm"
-                >
-                  Claim Free Website Plan
-                  <ArrowRight className="h-4 w-4 text-[#38BDF8]" />
-                </a>
-                <a
-                  href="#portfolio"
-                  className="bx-btn bx-btn-glass-subtle inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-semibold sm:w-auto sm:text-sm"
-                >
-                  See Santosh Complex
-                </a>
+              <div className="border-x border-white/10 px-2">
+                <p className="font-display text-lg font-bold text-white sm:text-2xl">
+                  4 Reels
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-300 sm:text-xs">
+                  Drone + Influencer
+                </p>
+              </div>
+              <div>
+                <p className="font-display text-lg font-bold text-[#38BDF8] sm:text-2xl">
+                  Included
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-300 sm:text-xs">
+                  Free Project Website
+                </p>
               </div>
             </div>
           </div>
@@ -644,47 +678,6 @@ export function BxplorExperience() {
           className="reveal-section scroll-mt-20 overflow-x-hidden border-t border-white/[0.06] py-20 sm:py-24 lg:py-32"
         >
           <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-10">
-            {/* Key Offer & Snapshot Strip (shifted cleanly below hero stage) */}
-            <div className="swipe-bottom mb-14 flex flex-col items-center gap-5 sm:mb-16">
-              <a
-                href="#free-website"
-                className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#12A8F6]/45 bg-[#12A8F6]/12 px-4 py-2.5 text-center text-xs font-medium text-white backdrop-blur-md transition-colors hover:border-[#38BDF8] hover:bg-[#12A8F6]/20 sm:rounded-full sm:px-5 sm:text-sm"
-              >
-                <Gift className="h-4 w-4 shrink-0 text-[#38BDF8]" />
-                <span>
-                  <strong className="text-[#38BDF8]">FREE Custom Project Website</strong>{" "}
-                  (Worth ₹40,000+) included with our ₹90K Launch Accelerator
-                </span>
-                <ArrowRight className="hidden h-3.5 w-3.5 text-[#38BDF8] sm:inline" />
-              </a>
-
-              <div className="grid w-full max-w-3xl grid-cols-3 gap-3 rounded-2xl border border-white/10 bg-[#071426]/75 px-3 py-4 text-center backdrop-blur-md sm:gap-6 sm:px-6 sm:py-5">
-                <div>
-                  <p className="font-display text-lg font-bold text-white sm:text-2xl">
-                    360°
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-300 sm:text-xs">
-                    Brand to Calling
-                  </p>
-                </div>
-                <div className="border-x border-white/10 px-2">
-                  <p className="font-display text-lg font-bold text-white sm:text-2xl">
-                    4 Reels
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-300 sm:text-xs">
-                    Drone + Influencer
-                  </p>
-                </div>
-                <div>
-                  <p className="font-display text-lg font-bold text-[#38BDF8] sm:text-2xl">
-                    Included
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-300 sm:text-xs">
-                    Free Project Website
-                  </p>
-                </div>
-              </div>
-            </div>
             <div className="swipe-top max-w-2xl">
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#12A8F6]">
                 What We Deliver

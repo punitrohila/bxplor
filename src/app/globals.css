@@ -127,23 +127,6 @@ body {
   transform: translateY(1px) scale(0.99);
 }
 
-@keyframes bxSpin3D {
-  0% {
-    transform: rotateY(0deg) rotateX(6deg);
-  }
-  50% {
-    transform: rotateY(180deg) rotateX(-6deg);
-  }
-  100% {
-    transform: rotateY(360deg) rotateX(6deg);
-  }
-}
-
-.bx-spin-3d {
-  transform-style: preserve-3d;
-  animation: bxSpin3D 16s linear infinite;
-}
-
 /* Custom hairline scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
