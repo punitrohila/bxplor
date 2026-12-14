@@ -1145,19 +1145,19 @@ export function ComplexArchitecture({
                 {unit.id === "B5" && b5Col && !hideRoofsForCutaway &&
                   renderPedimentCrown([b5Col[0], 11.9, b5Col[1]], -data.colonnades.blockBAngleRad + Math.PI / 2)}
 
-                {/* C1 — Tim Hortons South & West Modular Curtain Signage */}
+                {/* C1 — Tim Hortons South & West Modular Curtain Signage (9.66m Stepped-Down Wing) */}
                 {unit.id === "C1" && (
                   <>
-                    <mesh position={[sa.c1South.mid[0], 4.68, sa.c1South.mid[1] + 0.24]}>
-                      <boxGeometry args={[sa.c1South.length * 0.9, 1.15, 0.2]} />
+                    <mesh position={[sa.c1South.mid[0], 4.54, sa.c1South.mid[1] + 0.24]}>
+                      <boxGeometry args={[sa.c1South.length * 0.9, 0.90, 0.2]} />
                       <meshStandardMaterial map={timHortonsTex} emissive="#ffe4c4" emissiveMap={timHortonsTex} emissiveIntensity={signEmissiveIntensity * 0.7} />
                     </mesh>
-                    <mesh position={[sa.c1South.mid[0], 9.62, sa.c1South.mid[1] + 0.24]}>
-                      <boxGeometry args={[sa.c1South.length * 0.9, 1.18, 0.2]} />
-                      <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.45} />
+                    <mesh position={[sa.c1South.mid[0], 9.02, sa.c1South.mid[1] + 0.24]}>
+                      <boxGeometry args={[sa.c1South.length * 0.9, 0.96, 0.2]} />
+                      <meshStandardMaterial map={timHortonsTex} emissive="#ffe4c4" emissiveMap={timHortonsTex} emissiveIntensity={signEmissiveIntensity * 0.7} />
                     </mesh>
-                    <mesh position={[sa.c1West.mid[0] - 0.24, 9.62, sa.c1West.mid[1]]} rotation={[0, -Math.PI / 2, 0]}>
-                      <boxGeometry args={[sa.c1West.length * 0.82, 1.18, 0.2]} />
+                    <mesh position={[sa.c1West.mid[0] - 0.24, 9.02, sa.c1West.mid[1]]} rotation={[0, -Math.PI / 2, 0]}>
+                      <boxGeometry args={[sa.c1West.length * 0.82, 0.96, 0.2]} />
                       <meshStandardMaterial map={timHortonsTex} emissive="#ffe4c4" emissiveMap={timHortonsTex} emissiveIntensity={signEmissiveIntensity * 0.7} />
                     </mesh>
                     <mesh position={[sa.c1West.mid[0] - 0.75, 0.55, sa.c1West.mid[1]]} castShadow>
@@ -1167,37 +1167,37 @@ export function ComplexArchitecture({
                   </>
                 )}
 
-                {/* C2..C5 — GF & FF Neo-Classical "SIGNAGE" Panels */}
+                {/* C2..C5 — GF & 7'-3" Crown "SIGNAGE" Panels (C5 steps -2'-6" back cleanly!) */}
                 {unit.block === "C" && unit.id !== "C1" && unit.facadeEdge && (
                   <>
-                    <mesh position={[unit.facadeEdge.mid[0], 4.7, unit.facadeEdge.mid[1] + 0.24]}>
-                      <boxGeometry args={[unit.facadeEdge.length * 0.82, 1.14, 0.2]} />
-                      <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.4} />
+                    <mesh position={[unit.facadeEdge.mid[0], 4.28, unit.facadeEdge.mid[1] + 0.24]}>
+                      <boxGeometry args={[unit.facadeEdge.length * 0.80, 1.04, 0.2]} />
+                      <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.45} />
                     </mesh>
-                    <mesh position={[unit.facadeEdge.mid[0], 9.58, unit.facadeEdge.mid[1] + 0.24]}>
-                      <boxGeometry args={[unit.facadeEdge.length * 0.84, 1.24, 0.2]} />
-                      <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.4} />
+                    <mesh position={[unit.facadeEdge.mid[0], 9.30, unit.facadeEdge.mid[1] + 0.24]}>
+                      <boxGeometry args={[unit.facadeEdge.length * 0.82, 1.72, 0.22]} />
+                      <meshStandardMaterial map={genericSignageTex} emissive="#ffe4c4" emissiveMap={genericSignageTex} emissiveIntensity={signEmissiveIntensity * 0.45} />
                     </mesh>
                   </>
                 )}
 
-                {/* D1 — GF "BIKANERVALA" + FF Directly Above: "The BBQ Company" (South & East Return) */}
+                {/* D1 — GF Continuous "BIKANERVALA" + FF Directly Above: "The BBQ Company" (South & East Return) */}
                 {unit.id === "D1" && (
                   <>
-                    <mesh position={[sa.d1to3South.mid[0], 4.72, sa.d1to3South.mid[1] + 0.24]}>
-                      <boxGeometry args={[sa.d1to3South.length * 0.94, 1.24, 0.24]} />
+                    <mesh position={[sa.d1to3South.mid[0], 4.28, sa.d1to3South.mid[1] + 0.24]}>
+                      <boxGeometry args={[sa.d1to3South.length * 0.92, 1.14, 0.24]} />
                       <meshStandardMaterial map={bikanerSignTex} emissive="#ff7b6b" emissiveMap={bikanerSignTex} emissiveIntensity={signEmissiveIntensity} />
                     </mesh>
-                    <mesh position={[sa.d3East.mid[0] + 0.24, 4.72, sa.d3East.mid[1]]} rotation={[0, Math.PI / 2, 0]}>
-                      <boxGeometry args={[sa.d3East.length * 0.92, 1.24, 0.24]} />
+                    <mesh position={[sa.d3East.mid[0] + 0.24, 4.28, sa.d3East.mid[1]]} rotation={[0, Math.PI / 2, 0]}>
+                      <boxGeometry args={[sa.d3East.length * 0.90, 1.14, 0.24]} />
                       <meshStandardMaterial map={bikanerSignTex} emissive="#ff7b6b" emissiveMap={bikanerSignTex} emissiveIntensity={signEmissiveIntensity} />
                     </mesh>
-                    <mesh position={[sa.d1to3South.mid[0], 9.65, sa.d1to3South.mid[1] + 0.24]}>
-                      <boxGeometry args={[sa.d1to3South.length * 0.92, 1.32, 0.24]} />
+                    <mesh position={[sa.d1to3South.mid[0], 9.30, sa.d1to3South.mid[1] + 0.24]}>
+                      <boxGeometry args={[sa.d1to3South.length * 0.93, 1.82, 0.24]} />
                       <meshStandardMaterial map={bbqCompanyTex} emissive="#ffffff" emissiveMap={bbqCompanyTex} emissiveIntensity={signEmissiveIntensity * 0.85} />
                     </mesh>
-                    <mesh position={[sa.d3East.mid[0] + 0.24, 9.65, sa.d3East.mid[1]]} rotation={[0, Math.PI / 2, 0]}>
-                      <boxGeometry args={[sa.d3East.length * 0.88, 1.32, 0.24]} />
+                    <mesh position={[sa.d3East.mid[0] + 0.24, 9.30, sa.d3East.mid[1]]} rotation={[0, Math.PI / 2, 0]}>
+                      <boxGeometry args={[sa.d3East.length * 0.90, 1.82, 0.24]} />
                       <meshStandardMaterial map={bbqCompanyTex} emissive="#ffffff" emissiveMap={bbqCompanyTex} emissiveIntensity={signEmissiveIntensity * 0.85} />
                     </mesh>
                   </>

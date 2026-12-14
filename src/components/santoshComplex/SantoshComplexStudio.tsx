@@ -9,7 +9,6 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import {
   ArrowLeft,
   Building2,
-  CalendarCheck,
   Camera,
   Car,
   Compass,
@@ -26,13 +25,11 @@ import {
   Orbit,
   Pause,
   Play,
-  Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
   Sun,
   Sunset,
-  Tag,
   Video,
   X,
   ZoomIn,
@@ -45,13 +42,6 @@ import { InteriorAndStructure } from "./InteriorAndStructure";
 import { LivingTrafficAndCars } from "./LivingTrafficAndCars";
 import { CINEMATIC_CHAPTERS, CinematicCameraRig } from "./CinematicCameraRig";
 import { NightAtmosphereAndLights } from "./NightAtmosphereAndLights";
-import {
-  FloatingPriceTags,
-  STARTER_LISTINGS,
-  matchAddressToUnit,
-  parsePriceToCr,
-  parseShortList,
-} from "./RealEstateListingsOverlay";
 import { PostProcessingFX } from "./PostProcessingFX";
 import { Minimap2D } from "./Minimap2D";
 import {
@@ -69,7 +59,6 @@ import type {
   CommercialUnit,
   InteriorViewMode,
   MasterplanData,
-  RealEstateListing,
   TimeOfDayPreset,
   ZonePresetId,
 } from "./types";
@@ -311,19 +300,6 @@ export function SantoshComplexStudio() {
   // Programmatic + / - Zoom Trigger
   const [zoomCommand, setZoomCommand] = useState<{ dir: -1 | 1; nonce: number } | null>(null);
 
-  // Real Estate Team Mode (Starter 5 Listings, Custom Paste/Add, Filter, Yellow Highlight & Book Tour)
-  const [listingsEnabled, setListingsEnabled] = useState(true);
-  const [listingsDrawerOpen, setListingsDrawerOpen] = useState(false);
-  const [listings, setListings] = useState<RealEstateListing[]>(STARTER_LISTINGS);
-  const [maxPriceCr, setMaxPriceCr] = useState<number>(4.0);
-  const [selectedListing, setSelectedListing] = useState<RealEstateListing | null>(null);
-  const [tourBookedIds, setTourBookedIds] = useState<Record<string, boolean>>({});
-  const [newAddress, setNewAddress] = useState("");
-  const [newPrice, setNewPrice] = useState("₹2.20 Cr");
-  const [newBeds, setNewBeds] = useState("2 Floors");
-  const [newNote, setNewNote] = useState("");
-  const [bulkPaste, setBulkPaste] = useState("");
-
   const [showBuildings, setShowBuildings] = useState(true);
   const [showVehicles, setShowVehicles] = useState(true);
   const [showLabels, setShowLabels] = useState(false);
@@ -528,19 +504,6 @@ export function SantoshComplexStudio() {
     });
   }, [searchQuery, blockFilter]);
 
-  const filteredListings = useMemo(() => {
-    if (!listingsEnabled) return [];
-    return listings.filter((l) => l.priceCr <= maxPriceCr);
-  }, [listings, maxPriceCr, listingsEnabled]);
-
-  const highlightedListingUnits = useMemo(() => {
-    const s = new Set<string>();
-    for (const l of filteredListings) {
-      if (l.matchedUnitId) s.add(l.matchedUnitId);
-    }
-    return s;
-  }, [filteredListings]);
-
   const stopRecording = useCallback(() => {
     const mr = mediaRecorderRef.current;
     if (mr && mr.state !== "inactive") {
@@ -583,7 +546,6 @@ export function SantoshComplexStudio() {
       setIsRecording(true);
       if (mode !== "tour") {
         setSelectedUnit(null);
-        setSelectedListing(null);
         setMode("tour");
         setTourPlaying(true);
         setTourFinished(false);
@@ -606,7 +568,6 @@ export function SantoshComplexStudio() {
 
   const handleStartTour = useCallback(() => {
     setSelectedUnit(null);
-    setSelectedListing(null);
     setMode("tour");
     setTourPlaying(true);
     setTourFinished(false);
@@ -624,60 +585,6 @@ export function SantoshComplexStudio() {
     },
     [stopRecording]
   );
-
-  const handleSelectListing = useCallback(
-    (listing: RealEstateListing) => {
-      setSelectedListing(listing);
-      if (listing.matchedUnitId) {
-        const matched = masterplan.units.find((u) => u.id === listing.matchedUnitId);
-        if (matched) {
-          flyToUnit(matched, false);
-          return;
-        }
-      }
-      if (mode === "cinematic" || mode === "topdown" || mode === "tour") {
-        setMode("orbit");
-      }
-    },
-    [flyToUnit, mode]
-  );
-
-  const handleAddSingleListing = useCallback(
-    (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!newAddress.trim()) return;
-      const { priceCr, priceLabel } = parsePriceToCr(newPrice);
-      const created: RealEstateListing = {
-        id: `lst-${Date.now()}`,
-        address: newAddress.trim(),
-        matchedUnitId: matchAddressToUnit(newAddress, masterplan.units),
-        priceCr,
-        priceLabel,
-        beds: newBeds.trim() || "2 Floors",
-        note: newNote.trim() || "Prime Santosh Complex commercial outlet",
-      };
-      setListingsEnabled(true);
-      setListings((prev) => [created, ...prev]);
-      if (priceCr > maxPriceCr) setMaxPriceCr(Math.ceil(priceCr * 2) / 2);
-      setNewAddress("");
-      setNewNote("");
-      handleSelectListing(created);
-    },
-    [newAddress, newPrice, newBeds, newNote, maxPriceCr, handleSelectListing]
-  );
-
-  const handleParseBulkListings = useCallback(() => {
-    if (!bulkPaste.trim()) return;
-    const parsed = parseShortList(bulkPaste, masterplan.units);
-    if (parsed.length === 0) return;
-    setListingsEnabled(true);
-    setListings(parsed);
-    const maxFound = Math.max(...parsed.map((p) => p.priceCr), 4.0);
-    setMaxPriceCr(Math.ceil(maxFound * 2) / 2);
-    setBulkPaste("");
-    setExportStatus(`Loaded ${parsed.length} listings on 3D map`);
-    setTimeout(() => setExportStatus(null), 2400);
-  }, [bulkPaste]);
 
   const handleRequestOrbitMode = useCallback(() => {
     setMode((prev) => (prev === "cinematic" ? "orbit" : prev));
@@ -810,7 +717,6 @@ export function SantoshComplexStudio() {
             selectedId={selectedUnit?.id ?? null}
             hoveredId={hoveredId}
             onSelectUnit={(u) => {
-              setSelectedListing(null);
               flyToUnit(u, false);
             }}
             onHoverUnit={setHoveredId}
@@ -820,7 +726,6 @@ export function SantoshComplexStudio() {
             timeOfDay={timeOfDay}
             buildClockRef={buildClockRef}
             buildSchedule={buildSchedule}
-            highlightedUnitIds={highlightedListingUnits}
             nightMixRef={nightMixRef}
           />
           <InteriorAndStructure
@@ -838,14 +743,6 @@ export function SantoshComplexStudio() {
             buildClockRef={buildClockRef}
           />
         </group>
-
-        <FloatingPriceTags
-          listings={filteredListings}
-          units={masterplan.units}
-          selectedListingId={selectedListing?.id ?? null}
-          visible={listingsEnabled && showBuildings && buildHud.phase !== "roads"}
-          onSelectListing={handleSelectListing}
-        />
 
         <BuildWaveDriver
           clockRef={buildClockRef}
@@ -910,32 +807,11 @@ export function SantoshComplexStudio() {
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              setExplorerOpen((v) => !v);
-              setListingsDrawerOpen(false);
-            }}
+            onClick={() => setExplorerOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/85 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-xl transition hover:border-amber-400/50"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-amber-400" />
             {explorerOpen ? "Hide Directory" : "Units & CAD Tools"}
-          </button>
-
-          {/* Real Estate Team Listings Button */}
-          <button
-            type="button"
-            data-testid="listings-toggle-button"
-            onClick={() => {
-              setListingsDrawerOpen((v) => !v);
-              setExplorerOpen(false);
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-lg backdrop-blur-xl transition ${
-              listingsDrawerOpen || listingsEnabled
-                ? "border-yellow-400/70 bg-yellow-400 text-slate-950 hover:bg-yellow-300"
-                : "border-white/15 bg-slate-950/85 text-yellow-300 hover:border-yellow-400/50"
-            }`}
-          >
-            <Tag className="h-3.5 w-3.5" />
-            Listings ({filteredListings.length})
           </button>
 
           {/* Time-of-Day Quick Switcher (Golden | Day | Twilight | Night 3s Sky Fade) */}
@@ -1118,149 +994,6 @@ export function SantoshComplexStudio() {
         </aside>
       )}
 
-      {/* LEFT REAL ESTATE TEAM LISTINGS DRAWER (Price Filter, Paste Short List & Bright Yellow Map Pins) */}
-      {listingsDrawerOpen && (
-        <aside
-          data-testid="listings-drawer"
-          className="fixed left-4 top-32 z-20 flex max-h-[calc(100vh-14.5rem)] w-80 flex-col gap-2.5 overflow-y-auto rounded-2xl border border-yellow-400/40 bg-slate-950/94 p-3.5 shadow-2xl backdrop-blur-xl sm:left-5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-wider text-yellow-300">
-                <Tag className="h-3.5 w-3.5" />
-                Real Estate Team Listings
-              </h3>
-              <p className="text-[10px] text-slate-400">
-                Matched buildings turn yellow with floating ₹ tags
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setListingsEnabled((v) => !v)}
-              className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
-                listingsEnabled
-                  ? "border-yellow-400 bg-yellow-400 text-slate-950"
-                  : "border-white/15 bg-white/5 text-slate-300"
-              }`}
-            >
-              {listingsEnabled ? "Highlight ON" : "Highlight OFF"}
-            </button>
-          </div>
-
-          {/* Max Price Filter */}
-          <div className="rounded-xl border border-white/10 bg-slate-900/80 p-2.5">
-            <div className="mb-1 flex items-center justify-between text-[11px]">
-              <span className="font-medium text-slate-200">Max Price Filter</span>
-              <span className="font-mono font-bold text-yellow-300" data-testid="price-filter-value">
-                Up to ₹{maxPriceCr.toFixed(2)} Cr ({filteredListings.length}/{listings.length})
-              </span>
-            </div>
-            <input
-              data-testid="price-filter-slider"
-              type="range"
-              min={1.0}
-              max={4.5}
-              step={0.15}
-              value={maxPriceCr}
-              onChange={(e) => setMaxPriceCr(parseFloat(e.target.value))}
-              className="h-1.5 w-full cursor-pointer accent-yellow-400"
-            />
-          </div>
-
-          {/* Filtered Active Listings */}
-          <div className="space-y-1.5">
-            {filteredListings.map((lst) => (
-              <button
-                key={lst.id}
-                type="button"
-                data-testid={`listing-item-${lst.matchedUnitId ?? lst.id}`}
-                onClick={() => handleSelectListing(lst)}
-                className={`flex w-full items-start justify-between gap-2 rounded-xl border p-2 text-left transition ${
-                  selectedListing?.id === lst.id
-                    ? "border-yellow-400 bg-yellow-400/15 text-white"
-                    : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-yellow-400/50 hover:bg-white/[0.06]"
-                }`}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[11px] font-semibold">{lst.address}</div>
-                  <div className="truncate text-[10px] text-slate-400">{lst.beds} · {lst.note}</div>
-                </div>
-                <span className="shrink-0 rounded-full bg-yellow-400 px-2 py-0.5 font-mono text-[10px] font-extrabold text-slate-950">
-                  {lst.priceLabel}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Quick Add Single Listing */}
-          <form onSubmit={handleAddSingleListing} className="space-y-1.5 border-t border-white/10 pt-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-              Add New Listing
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <input
-                type="text"
-                placeholder="Address (e.g. Unit B8)"
-                value={newAddress}
-                onChange={(e) => setNewAddress(e.target.value)}
-                className="col-span-2 rounded-lg border border-white/10 bg-slate-900 px-2 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
-              />
-              <input
-                type="text"
-                placeholder="Price (₹2.20 Cr)"
-                value={newPrice}
-                onChange={(e) => setNewPrice(e.target.value)}
-                className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-[11px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
-              />
-              <input
-                type="text"
-                placeholder="Beds / Floors"
-                value={newBeds}
-                onChange={(e) => setNewBeds(e.target.value)}
-                className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-[11px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
-              />
-            </div>
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                placeholder="1-line description note..."
-                value={newNote}
-                onChange={(e) => setNewNote(e.target.value)}
-                className="flex-1 rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-[11px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-yellow-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-yellow-300"
-              >
-                <Plus className="h-3 w-3" />
-                Add
-              </button>
-            </div>
-          </form>
-
-          {/* Paste Short List */}
-          <div className="space-y-1.5 border-t border-white/10 pt-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-              Or Paste Short List
-            </div>
-            <textarea
-              rows={2}
-              value={bulkPaste}
-              onChange={(e) => setBulkPaste(e.target.value)}
-              placeholder={"Unit C4, ₹2.25 Cr, 2 Floors, Double-height bay\nB7, ₹2.65 Cr, 3 Floors, East promenade"}
-              className="w-full rounded-lg border border-white/10 bg-slate-900 p-2 text-[10px] text-white placeholder:text-slate-500 focus:border-yellow-400/60 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleParseBulkListings}
-              className="w-full rounded-lg border border-yellow-400/40 bg-yellow-400/15 py-1 text-[10px] font-semibold text-yellow-200 hover:bg-yellow-400/25"
-            >
-              Load List & Paint Buildings Yellow
-            </button>
-          </div>
-        </aside>
-      )}
-
       {/* TOP-RIGHT CONSTRUCTION COUNTER + PLAY/REPLAY + MINIMAP & EXPORT TOOLS */}
       <div className="fixed right-4 top-4 z-30 flex flex-col items-end gap-2 sm:right-5 sm:top-5">
         {/* LIVE CONSTRUCTION WAVE COUNTER + PLAY / REPLAY */}
@@ -1388,73 +1121,8 @@ export function SantoshComplexStudio() {
         )}
         </div>
 
-        {/* SELECTED LISTING DETAIL CARD OR STANDARD CAD UNIT INSPECTOR (cleanly stacked under top-right dock!) */}
-        {selectedListing ? (
-          <div
-            data-testid="listing-detail-card"
-            className="max-h-[calc(100vh-29.5rem)] w-72 overflow-y-auto rounded-2xl border-2 border-yellow-400/75 bg-slate-950/95 p-3.5 shadow-2xl backdrop-blur-xl"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="inline-block rounded-full bg-yellow-400 px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-slate-950">
-                  {selectedListing.priceLabel} · {selectedListing.matchedUnitId ?? "Site"}
-                </span>
-                <h3 className="mt-1.5 font-display text-sm font-bold text-white">
-                  {selectedListing.address}
-                </h3>
-                <p className="mt-0.5 text-[11px] text-yellow-200/90">{selectedListing.beds}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedListing(null)}
-                aria-label="Close listing card"
-                className="rounded-lg border border-white/10 p-1 text-slate-400 hover:text-white"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <p className="mt-2 rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs leading-relaxed text-slate-200">
-              {selectedListing.note}
-            </p>
-
-            {selectedUnit && (
-              <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-                <span>{selectedUnit.dims}</span>
-                <span className="font-mono text-amber-300">
-                  {(selectedUnit.combinedSqft ?? selectedUnit.sqft).toLocaleString()} sq.ft.
-                </span>
-              </div>
-            )}
-
-            <div className="mt-2.5 flex gap-2">
-              <button
-                type="button"
-                data-testid="book-tour-button"
-                onClick={() =>
-                  setTourBookedIds((prev) => ({ ...prev, [selectedListing.id]: true }))
-                }
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                  tourBookedIds[selectedListing.id]
-                    ? "bg-emerald-500 text-slate-950"
-                    : "bg-yellow-400 text-slate-950 hover:bg-yellow-300"
-                }`}
-              >
-                <CalendarCheck className="h-3.5 w-3.5" />
-                {tourBookedIds[selectedListing.id] ? "Tour Requested ✓" : "Book a Tour"}
-              </button>
-              {selectedUnit && (
-                <button
-                  type="button"
-                  onClick={() => flyToUnit(selectedUnit, true)}
-                  className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-yellow-400/50"
-                >
-                  Walk Front
-                </button>
-              )}
-            </div>
-          </div>
-        ) : selectedUnit ? (
+        {/* SELECTED CAD UNIT INSPECTOR (cleanly stacked under top-right dock!) */}
+        {selectedUnit && (
           <div className="max-h-[calc(100vh-29.5rem)] w-72 overflow-y-auto rounded-2xl border border-amber-400/40 bg-slate-950/92 p-3.5 shadow-2xl backdrop-blur-xl">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -1510,7 +1178,7 @@ export function SantoshComplexStudio() {
               </button>
             </div>
           </div>
-        ) : null}
+        )}
       </div>
 
       {/* WALK MODE GUIDE BANNER */}

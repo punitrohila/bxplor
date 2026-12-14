@@ -157,6 +157,8 @@ interface ExteriorEdgeStyle {
   hasDoorOnFirstFloor: boolean;
   hasSlopedCanopy?: boolean;
   isD1ThreeBay?: boolean;
+  tallPedestalPiers?: boolean;
+  customTiers?: { lowerWinTop: number; midBandH: number; upperWinTop: number };
 }
 
 function appendExteriorGlazedEdge(
@@ -197,10 +199,21 @@ function appendExteriorGlazedEdge(
   const baySpan = edgeLen / bayCount;
   const centerBayIdx = Math.floor(bayCount / 2);
 
-  // Story vertical splits relative to yBase
+  // Story vertical splits relative to yBase (supports exact BLOCK-C FRONT ELEVATION-1 proportions!)
   const gfFloorY = 0.24;
   const topBandH = floorCount === 1 ? 0.52 : 0.74;
   const topWinTop = H - topBandH;
+  const lowerWinTop =
+    floorCount === 1
+      ? topWinTop
+      : style.customTiers?.lowerWinTop ?? Math.min(3.65, H * 0.44);
+  const midBandH =
+    floorCount === 2 ? style.customTiers?.midBandH ?? Math.max(0.86, H * 0.13) : 0;
+  const upperSillY = lowerWinTop + midBandH;
+  const upperWinTop =
+    floorCount === 2
+      ? style.customTiers?.upperWinTop ?? H - Math.max(0.95, H * 0.14)
+      : topWinTop;
 
   if (floorCount === 1) {
     // Single-story GF glazed curtain storefront (Wing ground floor)
@@ -229,12 +242,6 @@ function appendExteriorGlazedEdge(
       rotY
     );
   } else {
-    // 2-Story exterior facade: lower window tier + mid fascia spandrel + upper window tier + crown parapet
-    const lowerWinTop = Math.min(3.65, H * 0.44);
-    const midBandH = Math.max(0.86, H * 0.13);
-    const upperSillY = lowerWinTop + midBandH;
-    const upperWinTop = H - Math.max(0.95, H * 0.14);
-
     // Mid spandrel band across entire edge
     appendBox(
       mPos,
@@ -248,7 +255,7 @@ function appendExteriorGlazedEdge(
       wallT + 0.06,
       rotY
     );
-    // Top parapet cornice band across entire edge
+    // Top parapet cornice band across entire edge (supports 7'-3" + 11.5" CAD signage crowns!)
     const uTopH = Math.max(0.65, H - upperWinTop);
     appendBox(
       mPos,
@@ -267,24 +274,36 @@ function appendExteriorGlazedEdge(
       tPos,
       tNorm,
       tUv,
-      midX + nx * 0.14,
+      midX + nx * 0.16,
       yBase + H - 0.14,
-      midZ + nz * 0.14,
-      edgeLen + (isCurvedFacet ? 0.08 : 0.28),
-      0.24,
-      0.26,
+      midZ + nz * 0.16,
+      edgeLen + (isCurvedFacet ? 0.08 : 0.30),
+      0.28,
+      0.28,
       rotY
     );
     appendBox(
       tPos,
       tNorm,
       tUv,
-      midX + nx * 0.10,
+      midX + nx * 0.12,
       yBase + upperSillY - 0.06,
-      midZ + nz * 0.10,
-      edgeLen + (isCurvedFacet ? 0.07 : 0.22),
+      midZ + nz * 0.12,
+      edgeLen + (isCurvedFacet ? 0.07 : 0.24),
       0.18,
-      0.22,
+      0.24,
+      rotY
+    );
+    appendBox(
+      tPos,
+      tNorm,
+      tUv,
+      midX + nx * 0.12,
+      yBase + upperWinTop + 0.08,
+      midZ + nz * 0.12,
+      edgeLen + (isCurvedFacet ? 0.07 : 0.24),
+      0.18,
+      0.24,
       rotY
     );
   }
@@ -303,11 +322,6 @@ function appendExteriorGlazedEdge(
       rotY
     );
   }
-
-  const lowerWinTop = floorCount === 1 ? topWinTop : Math.min(3.65, H * 0.44);
-  const midBandH = floorCount === 2 ? Math.max(0.86, H * 0.13) : 0;
-  const upperSillY = lowerWinTop + midBandH;
-  const upperWinTop = H - Math.max(0.95, H * 0.14);
 
   const appendSemiCircularArch = (
     bx: number,
@@ -412,22 +426,39 @@ function appendExteriorGlazedEdge(
     const bx = x0 + (x1 - x0) * tMid;
     const bz = z0 + (z1 - z0) * tMid;
 
-    const pierW = isCurvedFacet ? 0.0 : Math.min(0.64, baySpan * 0.13);
+    const pierW = isCurvedFacet
+      ? 0.0
+      : style.tallPedestalPiers
+      ? Math.min(0.76, baySpan * 0.15)
+      : Math.min(0.64, baySpan * 0.13);
     const clearSpan = isCurvedFacet ? edgeLen + 0.04 : Math.max(0.6, baySpan - pierW);
     const isDoorBay =
       style.hasDoorOnFirstFloor && b === centerBayIdx && clearSpan > 1.8 && !isCurvedFacet;
 
-    if (!isCurvedFacet) {
-      appendBox(mPos, mNorm, mUv, px + nx * 0.05, yBase + H / 2, pz + nz * 0.05, pierW, H, wallT + 0.16, rotY);
-      appendBox(tPos, tNorm, tUv, px + nx * 0.11, yBase + 0.36, pz + nz * 0.11, pierW + 0.14, 0.50, wallT + 0.24, rotY);
-      if (floorCount === 2) {
-        appendBox(tPos, tNorm, tUv, px + nx * 0.11, yBase + upperSillY - 0.10, pz + nz * 0.11, pierW + 0.14, 0.24, wallT + 0.24, rotY);
-        appendBox(tPos, tNorm, tUv, px + nx * 0.11, yBase + upperWinTop - 0.08, pz + nz * 0.11, pierW + 0.14, 0.24, wallT + 0.24, rotY);
+    const emitPierDecor = (epx: number, epz: number) => {
+      const pierOut = style.tallPedestalPiers ? 0.10 : 0.05;
+      const pierDepth = style.tallPedestalPiers ? wallT + 0.26 : wallT + 0.16;
+      appendBox(mPos, mNorm, mUv, epx + nx * pierOut, yBase + H / 2, epz + nz * pierOut, pierW, H, pierDepth, rotY);
+      if (style.tallPedestalPiers) {
+        // 3'-4" Classical Stepped Pedestal Base + Square Capital Block at arch top!
+        appendBox(tPos, tNorm, tUv, epx + nx * 0.15, yBase + 0.52, epz + nz * 0.15, pierW + 0.16, 1.02, pierDepth + 0.14, rotY);
+        appendBox(tPos, tNorm, tUv, epx + nx * 0.16, yBase + upperWinTop - 0.32, epz + nz * 0.16, pierW + 0.14, 0.56, pierDepth + 0.12, rotY);
+        appendBox(tPos, tNorm, tUv, epx + nx * 0.14, yBase + upperSillY - 0.10, epz + nz * 0.14, pierW + 0.14, 0.24, pierDepth + 0.10, rotY);
       } else {
-        appendBox(tPos, tNorm, tUv, px + nx * 0.11, yBase + topWinTop - 0.06, pz + nz * 0.11, pierW + 0.14, 0.22, wallT + 0.24, rotY);
+        appendBox(tPos, tNorm, tUv, epx + nx * 0.11, yBase + 0.36, epz + nz * 0.11, pierW + 0.14, 0.50, wallT + 0.24, rotY);
+        if (floorCount === 2) {
+          appendBox(tPos, tNorm, tUv, epx + nx * 0.11, yBase + upperSillY - 0.10, epz + nz * 0.11, pierW + 0.14, 0.24, wallT + 0.24, rotY);
+          appendBox(tPos, tNorm, tUv, epx + nx * 0.11, yBase + upperWinTop - 0.08, epz + nz * 0.11, pierW + 0.14, 0.24, wallT + 0.24, rotY);
+        } else {
+          appendBox(tPos, tNorm, tUv, epx + nx * 0.11, yBase + topWinTop - 0.06, epz + nz * 0.11, pierW + 0.14, 0.22, wallT + 0.24, rotY);
+        }
       }
+    };
+
+    if (!isCurvedFacet) {
+      emitPierDecor(px, pz);
       if (b === bayCount - 1) {
-        appendBox(mPos, mNorm, mUv, x1 + nx * 0.05, yBase + H / 2, z1 + nz * 0.05, pierW, H, wallT + 0.16, rotY);
+        emitPierDecor(x1, z1);
       }
     } else {
       appendBox(fPos, fNorm, fUv, px, yBase + H / 2, pz, 0.05, H - 0.1, wallT + 0.02, rotY);
@@ -509,24 +540,45 @@ export function buildUnitHollowBundle(
   const hasIntegratedCorridor = Boolean(!isCentral && unit.upperPolygon && unit.upperPolygon.length >= 3);
   const gfHeight = hasIntegratedCorridor ? 4.34 : unit.heightM;
 
-  const findSharedPartner = (
-    midX: number,
-    midZ: number,
+  const findSharedSpans = (
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    dx: number,
+    dz: number,
+    edgeLen: number,
     useUpper: boolean
-  ): CommercialUnit | null => {
+  ): { partner: CommercialUnit; u0: number; u1: number }[] => {
+    const matches: { partner: CommercialUnit; u0: number; u1: number }[] = [];
     for (const other of peerUnits) {
       if (other.id === unit.id) continue;
-      const oPoly = useUpper && other.upperPolygon && other.upperPolygon.length >= 3 ? other.upperPolygon : other.polygon;
+      const oPoly =
+        useUpper && other.upperPolygon && other.upperPolygon.length >= 3
+          ? other.upperPolygon
+          : other.polygon;
       for (let j = 0; j < oPoly.length; j++) {
         const [ox0, oz0] = oPoly[j];
         const [ox1, oz1] = oPoly[(j + 1) % oPoly.length];
-        if (Math.hypot(ox1 - ox0, oz1 - oz0) < 0.14) continue;
-        if (pointToSegDist(midX, midZ, ox0, oz0, ox1, oz1) < 0.35) {
-          return other;
+        const oLen = Math.hypot(ox1 - ox0, oz1 - oz0);
+        if (oLen < 0.14) continue;
+        const odx = (ox1 - ox0) / oLen;
+        const odz = (oz1 - oz0) / oLen;
+        if (Math.abs(dx * odx + dz * odz) < 0.92) continue;
+        // Perpendicular distance between collinear segments
+        const perp = Math.abs((ox0 - x0) * -dz + (oz0 - z0) * dx);
+        if (perp > 0.35) continue;
+        const tA = ((ox0 - x0) * dx + (oz0 - z0) * dz) / edgeLen;
+        const tB = ((ox1 - x0) * dx + (oz1 - z0) * dz) / edgeLen;
+        const u0 = Math.max(0, Math.min(tA, tB));
+        const u1 = Math.min(1, Math.max(tA, tB));
+        if (u1 - u0 > 0.03) {
+          matches.push({ partner: other, u0, u1 });
         }
       }
     }
-    return null;
+    matches.sort((a, b) => a.u0 - b.u0);
+    return matches;
   };
 
   // Pass 1: Ground Floor (or Full Building when no integrated corridor overhang)
@@ -543,19 +595,52 @@ export function buildUnitHollowBundle(
       const edgeLen = Math.hypot(x1 - x0, z1 - z0);
       if (edgeLen < 0.14) continue;
 
-      const midX = (x0 + x1) / 2;
-      const midZ = (z0 + z1) / 2;
       const dx = (x1 - x0) / edgeLen;
       const dz = (z1 - z0) / edgeLen;
       const nx = ccwSign * dz;
       const nz = -ccwSign * dx;
       const rotY = -Math.atan2(dz, dx);
 
-      const partner = findSharedPartner(midX, midZ, false);
-      if (partner) {
-        if (unit.id > partner.id) continue;
-        const hasPortal = openCentralConns.has(`${unit.id}:${partner.id}`) && edgeLen > 3.6;
-        appendSharedWallSection(mPos, mNorm, mUv, midX, midZ, dx, dz, edgeLen, rotY, 0, gfHeight, hasPortal);
+      const spans = findSharedSpans(x0, z0, x1, z1, dx, dz, edgeLen, false);
+      if (spans.length > 0) {
+        // Partition edge into exact shared interior overlaps + uncovered exterior setback returns (fixes C1/C2 & C5/D1 2'-6" steps!)
+        let cursor = 0;
+        for (const sp of spans) {
+          if (sp.u0 - cursor > 0.02) {
+            const subLen = (sp.u0 - cursor) * edgeLen;
+            if (subLen >= 0.14) {
+              const sx = x0 + dx * ((cursor + sp.u0) * 0.5 * edgeLen);
+              const sz = z0 + dz * ((cursor + sp.u0) * 0.5 * edgeLen);
+              appendSharedWallSection(mPos, mNorm, mUv, sx, sz, dx, dz, subLen, rotY, 0, gfHeight, false);
+              if (subLen < 1.5) {
+                appendBox(tPos, tNorm, tUv, sx, gfHeight - 0.14, sz, subLen + 0.18, 0.28, 0.36, rotY);
+              }
+            }
+          }
+          const ov0 = Math.max(cursor, sp.u0);
+          if (sp.u1 > ov0) {
+            const ovLen = (sp.u1 - ov0) * edgeLen;
+            if (ovLen >= 0.14 && unit.id < sp.partner.id) {
+              const omx = x0 + dx * ((ov0 + sp.u1) * 0.5 * edgeLen);
+              const omz = z0 + dz * ((ov0 + sp.u1) * 0.5 * edgeLen);
+              const sharedH = Math.min(gfHeight, sp.partner.heightM);
+              const hasPortal = openCentralConns.has(`${unit.id}:${sp.partner.id}`) && ovLen > 3.6;
+              appendSharedWallSection(mPos, mNorm, mUv, omx, omz, dx, dz, ovLen, rotY, 0, sharedH, hasPortal);
+            }
+            cursor = Math.max(cursor, sp.u1);
+          }
+        }
+        if (1 - cursor > 0.02) {
+          const tailLen = (1 - cursor) * edgeLen;
+          if (tailLen >= 0.14) {
+            const tx = x0 + dx * ((cursor + 1) * 0.5 * edgeLen);
+            const tz = z0 + dz * ((cursor + 1) * 0.5 * edgeLen);
+            appendSharedWallSection(mPos, mNorm, mUv, tx, tz, dx, dz, tailLen, rotY, 0, gfHeight, false);
+            if (tailLen < 1.5) {
+              appendBox(tPos, tNorm, tUv, tx, gfHeight - 0.14, tz, tailLen + 0.18, 0.28, 0.36, rotY);
+            }
+          }
+        }
         continue;
       }
 
@@ -568,6 +653,10 @@ export function buildUnitHollowBundle(
         (unit.block === "C" && unit.id !== "C1" && nz > 0.65) ||
         (unit.id === "D1" && (nz > 0.65 || nx > 0.65));
       const isWingFull = !isCentral && !hasIntegratedCorridor; // A1, B11 -> Full 2-tier glazed facade on all Front/Back/Side faces!
+      const isC1Elev = unit.id === "C1";
+      const isC25D1SouthEast =
+        (unit.block === "C" && unit.id !== "C1" && nz > 0.65) ||
+        (unit.id === "D1" && (nz > 0.65 || nx > 0.65));
 
       appendExteriorGlazedEdge(
         mPos, mNorm, mUv, gPos, gNorm, gUv, fPos, fNorm, fUv, tPos, tNorm, tUv,
@@ -582,6 +671,12 @@ export function buildUnitHollowBundle(
           hasDoorOnFirstFloor: Boolean(nearPortal),
           hasSlopedCanopy: unit.block === "E" && nz < -0.35 && edgeLen > 5.0,
           isD1ThreeBay: unit.id === "D1" && (nz > 0.65 || nx > 0.65),
+          tallPedestalPiers: isC25D1SouthEast,
+          customTiers: isC1Elev
+            ? { lowerWinTop: 4.10, midBandH: 0.88, upperWinTop: 8.38 }
+            : isC25D1SouthEast
+            ? { lowerWinTop: 3.66, midBandH: 1.24, upperWinTop: 8.10 }
+            : undefined,
         }
       );
     }
@@ -607,10 +702,11 @@ export function buildUnitHollowBundle(
       const nz = -ccwSign * dx;
       const rotY = -Math.atan2(dz, dx);
 
-      const partner = findSharedPartner(midX, midZ, true);
-      if (partner) {
-        if (unit.id > partner.id) continue;
-        appendSharedWallSection(mPos, mNorm, mUv, midX, midZ, dx, dz, edgeLen, rotY, 4.34, upperH, false);
+      const spans = findSharedSpans(x0, z0, x1, z1, dx, dz, edgeLen, true);
+      if (spans.length > 0) {
+        if (unit.id < spans[0].partner.id) {
+          appendSharedWallSection(mPos, mNorm, mUv, midX, midZ, dx, dz, edgeLen, rotY, 4.34, upperH, false);
+        }
         continue;
       }
 

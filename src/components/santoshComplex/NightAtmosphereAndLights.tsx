@@ -502,7 +502,6 @@ export function NightAtmosphereAndLights({
     const fB3 = pickUpperCourtyardFace("B3");
     const fB8 = pickUpperCourtyardFace("B8");
     const e2 = data.units.find((u) => u.id === "E2");
-    const sa = data.signageAnchors;
 
     const place = (
       id: string,
@@ -528,15 +527,19 @@ export function NightAtmosphereAndLights({
       place("scr-b3", fB3, [10, 10.85, -15], -0.91, screenTextures[2], "B3"),
       place("scr-b8", fB8, [25, 10.85, 2], -0.91, screenTextures[3], "B8"),
       {
-        id: "scr-c2",
-        pos: [sa.d1to3South.mid[0] - 18.0, 9.58, sa.d1to3South.mid[1] + 0.34] as [number, number, number],
-        rotY: 0,
-        size: [4.2, 1.15] as [number, number],
+        id: "scr-e2",
+        pos: [
+          (e2?.centroid[0] ?? -1) + 0.4,
+          8.65,
+          (e2?.centroid[1] ?? -1) - 3.9,
+        ] as [number, number, number],
+        rotY: Math.PI,
+        size: [4.6, 1.15] as [number, number],
         tex: screenTextures[4],
-        unitId: e2 ? "C2" : "D1",
+        unitId: "E2",
       },
     ];
-  }, [data.units, data.signageAnchors, screenTextures]);
+  }, [data.units, screenTextures]);
 
   // 7. Continuous 60 FPS Frame Loop for 3-Second Sky Fade, Adaptive Window Cascade, Streetlights & Beacons
   useFrame(({ clock }, rawDelta) => {

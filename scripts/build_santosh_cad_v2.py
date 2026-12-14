@@ -105,26 +105,23 @@ def main() -> None:
     # -----------------------------------------------------------------------
     # 1. Build NEW Non-HOLD Central Island Units (from WALL_CE 13-08-2026 & FF_CE 06-11-2026)
     # -----------------------------------------------------------------------
-    # Partition X coordinates in WALL_PX (display 1191x842):
-    #   C1 west wall = 137.5 (smooth quarter-circle SW & NW curved corners flanking C-X columns!)
-    #   C1/C2 = 247.0
-    #   C2/C3 = 353.5
-    #   C3/C4 = 460.0
-    #   C4/C5 = 566.5
-    #   C5/Bik = 673.0
-    #   Bik East = 958.0, Bik South = 598.0, C/E spine y = 294.0, Apex North y = 86.0
+    # Partition X & Staggered Front Y coordinates in WALL_PX (BLOCK-C FRONT ELEVATION-1 + F.F SLAB PLAN):
+    #   C1 (Tim Hortons) sets BACK at y=587.0 & lower crown H=31'-8½" (9.66m)
+    #   C2..C4 project FORWARD at y=602.0, H=34'-6" (10.52m)
+    #   C5 sets BACK 2'-6" at y=587.0, H=34'-6" (10.52m)
+    #   D1 (Bikanervala / BBQ) projects FORWARD at y=602.0, H=34'-6" (10.52m)
     arc_steps = 5
     c1_sw_curve = [
         wall_px_to_world(
-            157.5 - 20.0 * math.sin((i / arc_steps) * (math.pi / 2)),
-            573.0 + 19.5 * math.cos((i / arc_steps) * (math.pi / 2)),
+            156.5 - 19.0 * math.sin((i / arc_steps) * (math.pi / 2)),
+            568.0 + 19.0 * math.cos((i / arc_steps) * (math.pi / 2)),
         )
         for i in range(arc_steps + 1)
     ]
     c1_nw_curve = [
         wall_px_to_world(
-            157.5 - 20.0 * math.cos((i / arc_steps) * (math.pi / 2)),
-            419.5 - 19.5 * math.sin((i / arc_steps) * (math.pi / 2)),
+            156.5 - 19.0 * math.cos((i / arc_steps) * (math.pi / 2)),
+            419.0 - 19.0 * math.sin((i / arc_steps) * (math.pi / 2)),
         )
         for i in range(arc_steps + 1)
     ]
@@ -132,10 +129,10 @@ def main() -> None:
         *c1_sw_curve,
         *c1_nw_curve,
         wall_px_to_world(247.0, 400.0),
-        wall_px_to_world(247.0, 592.5),
+        wall_px_to_world(247.0, 587.0),
     ]
-    c1_south = edge_info(wall_px_to_world(157.5, 592.5), wall_px_to_world(247.0, 592.5), 0.0, 1.0)
-    c1_west = edge_info(wall_px_to_world(137.5, 573.0), wall_px_to_world(137.5, 419.5), -1.0, 0.0)
+    c1_south = edge_info(wall_px_to_world(156.5, 587.0), wall_px_to_world(247.0, 587.0), 0.0, 1.0)
+    c1_west = edge_info(wall_px_to_world(137.5, 568.0), wall_px_to_world(137.5, 419.0), -1.0, 0.0)
 
     new_central_units: list[dict[str, Any]] = [
         {
@@ -144,14 +141,14 @@ def main() -> None:
             "block": "C",
             "kind": "anchor",
             "tenant": "Tim Hortons",
-            "subtitle": "Corner Cafe S.C.O + Curved Front/Back Corners & 6'×5' Restroom (C-X Grid)",
-            "dims": "18'-0\" × 32'-0\" Curved NW/SW + 6'×5' Restroom | H=35'-4¼\"",
+            "subtitle": "Recessed Corner Cafe + Curved Front/Back Corners & 6'×5' Restroom (C-X Grid)",
+            "dims": "18'-0\" × 32'-0\" Setback -2'-6\" | H=31'-8½\"",
             "widthFt": 18.0,
             "depthFt": 32.0,
             "sqft": 1224,
             "combinedSqft": None,
             "floors": "Ground & First Floor",
-            "heightM": 10.78,  # Exact C-1 LEFT/REAR ELEVATION height 35'-4¼"
+            "heightM": 9.66,  # Exact BLOCK-C FRONT ELEVATION-1 stepped-down corner height 31'-8½"
             "isAnchor": True,
             "facingAngleRad": 0.0,
             "centroid": list(poly_centroid(c1_pts)),
@@ -160,24 +157,25 @@ def main() -> None:
             "facadeEdge": c1_south,
             "westEdge": c1_west,
             "doorPortals": [
-                {"mid": c1_south["mid"], "rotY": 0.0, "widthM": 2.3, "heightM": 3.35},
-                {"mid": c1_west["mid"], "rotY": -math.pi / 2, "widthM": 2.4, "heightM": 3.35},
+                {"mid": c1_south["mid"], "rotY": 0.0, "widthM": 2.3, "heightM": 3.55},
+                {"mid": c1_west["mid"], "rotY": -math.pi / 2, "widthM": 2.4, "heightM": 3.55},
             ],
         }
     ]
 
-    # C2..C5 Bays (15'-3" clear / 17'-8" center-to-center x 50' depth, H = 34'-6" = 10.52m)
+    # C2..C5 Bays (15'-3" clear / 17'-8" c/c, H = 34'-6" = 10.52m; C2..C4 proud y=602, C5 recessed 2'-6" at y=587)
     c_splits = [247.0, 353.5, 460.0, 566.5, 673.0]
     for idx in range(4):
         cid = f"C{idx + 2}"
         x0, x1 = c_splits[idx], c_splits[idx + 1]
+        y_south = 587.0 if cid == "C5" else 602.0
         pts = [
             wall_px_to_world(x0, 294.0),
             wall_px_to_world(x1, 294.0),
-            wall_px_to_world(x1, 598.0),
-            wall_px_to_world(x0, 598.0),
+            wall_px_to_world(x1, y_south),
+            wall_px_to_world(x0, y_south),
         ]
-        fe = edge_info(wall_px_to_world(x0, 598.0), wall_px_to_world(x1, 598.0), 0.0, 1.0)
+        fe = edge_info(wall_px_to_world(x0, y_south), wall_px_to_world(x1, y_south), 0.0, 1.0)
         new_central_units.append(
             {
                 "id": cid,
@@ -185,12 +183,16 @@ def main() -> None:
                 "block": "C",
                 "kind": "anchor",
                 "tenant": None,
-                "subtitle": "G+1 Courtyard Arched Outlet + Internal UP Stair & 6'×6' Restroom",
-                "dims": "15'-3\" × 50'-0\" | H=34'-6\"",
+                "subtitle": (
+                    "Recessed -2'-6\" G+1 Courtyard Arched Outlet + Internal UP Stair"
+                    if cid == "C5"
+                    else "G+1 Courtyard Arched Outlet + Internal UP Stair & 6'×6' Restroom"
+                ),
+                "dims": "15'-3\" × 47'-6\" | H=34'-6\"" if cid == "C5" else "15'-3\" × 50'-0\" | H=34'-6\"",
                 "widthFt": 17.5,
-                "depthFt": 50.0,
-                "sqft": 1750,
-                "combinedSqft": 7000,
+                "depthFt": 47.5 if cid == "C5" else 50.0,
+                "sqft": 1680 if cid == "C5" else 1750,
+                "combinedSqft": 6930,
                 "floors": "Ground & First Floor",
                 "heightM": 10.52,
                 "isAnchor": True,
@@ -205,18 +207,16 @@ def main() -> None:
             }
         )
 
-    # D1 (BIKANERVALA GRAND CORNER HALL — Replaces old D1..D3 + E4, zero HOLD!)
-    # Check clearance vs Block B corridor loop:
-    # Diagonal shoulder from (868, 200) -> (958, 294) -> (958, 598) -> (673, 598) -> (673, 200)
+    # D1 (BIKANERVALA GF + The BBQ Company FF GRAND CORNER HALL — Forward y=602.0 matching C2..C4!)
     bik_pts = [
         wall_px_to_world(673.0, 200.0),
         wall_px_to_world(868.0, 200.0),
         wall_px_to_world(958.0, 294.0),
-        wall_px_to_world(958.0, 598.0),
-        wall_px_to_world(673.0, 598.0),
+        wall_px_to_world(958.0, 602.0),
+        wall_px_to_world(673.0, 602.0),
     ]
-    bik_south = edge_info(wall_px_to_world(673.0, 598.0), wall_px_to_world(958.0, 598.0), 0.0, 1.0)
-    bik_east = edge_info(wall_px_to_world(958.0, 598.0), wall_px_to_world(958.0, 294.0), 1.0, 0.0)
+    bik_south = edge_info(wall_px_to_world(673.0, 602.0), wall_px_to_world(958.0, 602.0), 0.0, 1.0)
+    bik_east = edge_info(wall_px_to_world(958.0, 602.0), wall_px_to_world(958.0, 294.0), 1.0, 0.0)
     # Verify chamfer edge normal too
     p_s0, p_s1 = wall_px_to_world(868.0, 200.0), wall_px_to_world(958.0, 294.0)
     dx_n, dz_n = p_s1[0] - p_s0[0], p_s1[1] - p_s0[1]
@@ -348,7 +348,7 @@ def main() -> None:
     # Update signageAnchors cleanly for C1, C2..C5 (The BBQ Company), D1 (BIKANERVALA South & East)
     mp["signageAnchors"]["c1South"] = c1_south
     mp["signageAnchors"]["c1West"] = c1_west
-    c25_south = edge_info(wall_px_to_world(247.0, 598.0), wall_px_to_world(673.0, 598.0), 0.0, 1.0)
+    c25_south = edge_info(wall_px_to_world(247.0, 602.0), wall_px_to_world(673.0, 602.0), 0.0, 1.0)
     mp["signageAnchors"]["c2to5South"] = c25_south
     mp["signageAnchors"]["d1to3South"] = bik_south
     mp["signageAnchors"]["d3East"] = bik_east
@@ -380,18 +380,19 @@ def main() -> None:
     # 2a. Central Island Columns from WALL_CE / column-to-column detail (13-08-2026)
     # C-X perimeter around C1 (9"x1'-3" = 0.23m x 0.38m)
     for cx_px, cy_px, w_m, d_m in [
-        (137.5, 420.0, 0.23, 0.38), (137.5, 497.0, 0.23, 0.38), (137.5, 573.0, 0.23, 0.38),
-        (158.0, 592.0, 0.38, 0.23), (158.0, 400.5, 0.38, 0.23),
+        (137.5, 420.0, 0.23, 0.38), (137.5, 497.0, 0.23, 0.38), (137.5, 568.0, 0.23, 0.38),
+        (156.5, 586.5, 0.38, 0.23), (156.5, 400.5, 0.38, 0.23),
     ]:
         wx, wz = wall_px_to_world(cx_px, cy_px)
-        add_col("C-X", "C", "C1", wx, wz, w_m, d_m, 0.0, 10.50)
+        add_col("C-X", "C", "C1", wx, wz, w_m, d_m, 0.0, 9.55)
 
     # C-2 front row & C-1 mid/rear rows across C1/C2/C3/C4/C5
     for idx, x_px in enumerate(c_splits):
         uid = "C1" if idx == 0 else f"C{idx+1}"
-        # Front C-2 (1'-3" x 1'-6" = 0.38m x 0.46m)
-        wx, wz = wall_px_to_world(x_px, 596.0)
-        add_col("C-2", "C", uid, wx, wz, 0.40, 0.48, 0.0, 10.45)
+        # Front C-2 (steps cleanly with C1/C5 setback vs C2..C4/D1 forward projection!)
+        y_col_front = 587.0 if idx in (0, 4) else 600.0
+        wx, wz = wall_px_to_world(x_px, y_col_front)
+        add_col("C-2", "C", uid, wx, wz, 0.40, 0.48, 0.0, 9.55 if idx == 0 else 10.45)
         # Mid C-1 (0.38m x 0.46m)
         wx, wz = wall_px_to_world(x_px, 439.0)
         add_col("C-1", "C", uid, wx, wz, 0.38, 0.46, 0.0, 10.45)
@@ -420,7 +421,7 @@ def main() -> None:
 
     # BIKANERVALA CZ-1 mega-columns (2'-0" x 1'-6" = 0.61m x 0.46m) in open Hall (D1)
     for x_px in (776.0, 956.0):
-        for y_px in (294.0, 392.0, 502.0, 596.0):
+        for y_px in (294.0, 392.0, 502.0, 600.0):
             wx, wz = wall_px_to_world(x_px, y_px)
             add_col("CZ-1", "D", "D1", wx, wz, 0.61, 0.46, 0.0, 10.45)
     # Intermediate Bikanervala north hall C-1 / C-2 columns
